@@ -1,0 +1,4055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SMART LEDGER — Offline Household Financial Manager</title>
+  <meta name="claude:search" content="A household money manager for recording income, expenses, budgets and savings goals, with charts and monthly reports. It has sign-in pages for an admin and users, and switches between English, Afaan Oromoo and Amharic. A budget tracker or family ledger.">
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & SYSTEM FONT STACK (100% OFFLINE / ZERO EXTERNAL FONTS)
+       ========================================================================== */
+    :root {
+      --bg-app: #f4f6fb;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-muted: #f1f5f9;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --brand-50: #eef2ff;
+      --brand-100: #e0e7ff;
+      --brand-500: #6366f1;
+      --brand-600: #4f46e5;
+      --brand-700: #4338ca;
+
+      --emerald-50: #ecfdf5;
+      --emerald-100: #d1fae5;
+      --emerald-600: #059669;
+      --emerald-700: #047857;
+
+      --rose-50: #fff1f2;
+      --rose-100: #ffe4e6;
+      --rose-600: #e11d48;
+      --rose-700: #be123c;
+
+      --amber-50: #fffbeb;
+      --amber-100: #fef3c7;
+      --amber-600: #d97706;
+      --amber-700: #b45309;
+
+      --sky-50: #f0f9ff;
+      --sky-600: #0284c7;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.14);
+
+      --sidebar-width: 268px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE TYPOGRAPHY
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, p {
+      margin: 0;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-muted);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    /* ==========================================================================
+       3. APP SHELL & NAVIGATION
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+    }
+
+    /* Desktop Sidebar */
+    .sidebar {
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      .app-shell {
+        flex-direction: row;
+      }
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        width: var(--sidebar-width);
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        background: var(--bg-surface);
+        border-right: 1px solid var(--border-color);
+        padding: 20px 16px;
+        z-index: 30;
+        overflow-y: auto;
+      }
+      .main-content {
+        margin-left: var(--sidebar-width);
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    /* Mobile Header */
+    .mobile-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 35;
+      gap: 8px;
+    }
+
+    @media (min-width: 1024px) {
+      .mobile-header {
+        display: none;
+      }
+    }
+
+    /* Mobile Drawer */
+    .drawer-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 50;
+      display: none;
+    }
+    .drawer-overlay.open {
+      display: block;
+    }
+    .drawer-panel {
+      width: 280px;
+      max-width: 84vw;
+      height: 100%;
+      background: var(--bg-surface);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-lg);
+      overflow-y: auto;
+    }
+
+    /* Brand Header */
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--brand-600), #7c3aed);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+    .brand-title {
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--emerald-600);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    /* Nav Buttons */
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 18px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+    }
+    .nav-btn.active {
+      background: var(--brand-600);
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(79, 70, 229, 0.22);
+    }
+    .nav-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-footer {
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .offline-pill {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+    .offline-pill strong {
+      display: block;
+      color: var(--text-primary);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    /* ==========================================================================
+       4. WORKSPACE CONTAINER & TOP BAR
+       ========================================================================== */
+    .workspace {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    @media (min-width: 640px) {
+      .workspace {
+        padding: 28px 28px 56px;
+      }
+    }
+
+    .topbar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    @media (min-width: 768px) {
+      .topbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    .page-title {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+    .page-subtitle {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Month Selector Pill */
+    .month-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 6px 8px;
+      box-shadow: var(--shadow-xs);
+      align-self: flex-start;
+    }
+    .month-control input[type="month"] {
+      border: none;
+      background: transparent;
+      font-weight: 700;
+      font-size: 0.875rem;
+      color: var(--text-primary);
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+    .month-control input[type="month"]:focus {
+      outline: none;
+    }
+
+    /* ==========================================================================
+       5. REUSABLE COMPONENTS (CARDS, GRIDS, BUTTONS, FORMS, TABLES, BADGES)
+       ========================================================================== */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-xs);
+    }
+    @media (min-width: 640px) {
+      .card {
+        padding: 24px;
+      }
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .card-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Grid Helpers */
+    .stack-lg {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .stack-md {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    @media (min-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (min-width: 1200px) {
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    @media (min-width: 1024px) {
+      .grid-2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    @media (min-width: 640px) {
+      .grid-3 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (min-width: 1200px) {
+      .grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .split-layout {
+        grid-template-columns: 360px 1fr;
+      }
+    }
+
+    /* KPI Card Styling */
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .kpi-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .kpi-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .kpi-foot {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Quick Action Banner */
+    .hero-banner {
+      background: linear-gradient(135deg, var(--brand-600), #6d28d9);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    @media (min-width: 768px) {
+      .hero-banner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    .hero-banner h3 {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+    .hero-banner p {
+      font-size: 0.83rem;
+      color: #e0e7ff;
+      margin-top: 3px;
+    }
+    .banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:active {
+      transform: translateY(1px);
+    }
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .btn-primary {
+      background: var(--brand-600);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+    .btn-primary:hover {
+      background: var(--brand-700);
+    }
+    .btn-emerald {
+      background: var(--emerald-600);
+      color: #ffffff;
+      box-shadow: var(--shadow-xs);
+    }
+    .btn-emerald:hover {
+      background: var(--emerald-700);
+    }
+    .btn-secondary {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+    }
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+    .btn-soft-brand {
+      background: var(--brand-50);
+      color: var(--brand-700);
+    }
+    .btn-soft-brand:hover {
+      background: var(--brand-100);
+    }
+    .btn-soft-rose {
+      background: var(--rose-50);
+      color: var(--rose-700);
+    }
+    .btn-soft-rose:hover {
+      background: var(--rose-100);
+    }
+    .btn-white {
+      background: #ffffff;
+      color: var(--brand-700);
+    }
+    .btn-white:hover {
+      background: var(--brand-50);
+    }
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn-glass:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+    .btn-icon {
+      padding: 7px;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-icon:hover {
+      background: var(--bg-muted);
+      color: var(--text-primary);
+    }
+    .btn-icon.danger:hover {
+      background: var(--rose-50);
+      color: var(--rose-600);
+    }
+    .btn-full {
+      width: 100%;
+    }
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 0.78rem;
+    }
+
+    /* Forms */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .form-control {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--brand-600);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (min-width: 640px) {
+      .filter-bar {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+    .search-wrap {
+      position: relative;
+      flex: 1;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-wrap input {
+      padding-left: 36px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.86rem;
+    }
+    thead th {
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-color);
+      padding: 11px 14px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-color);
+      color: var(--text-primary);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+    tbody tr:hover {
+      background: var(--bg-subtle);
+    }
+    tfoot td {
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-color);
+      padding: 12px 14px;
+      font-weight: 700;
+    }
+    .text-right {
+      text-align: right;
+    }
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    /* Badges & Progress Bars */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-emerald {
+      background: var(--emerald-50);
+      color: var(--emerald-700);
+    }
+    .badge-rose {
+      background: var(--rose-50);
+      color: var(--rose-700);
+    }
+    .badge-amber {
+      background: var(--amber-50);
+      color: var(--amber-700);
+    }
+    .badge-slate {
+      background: var(--bg-muted);
+      color: var(--text-secondary);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      background: var(--bg-muted);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    /* ==========================================================================
+       6. CUSTOM CANVAS CHARTS & INTERACTIVE TOOLTIP
+       ========================================================================== */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 280px;
+    }
+    .chart-box-lg {
+      position: relative;
+      width: 100%;
+      height: 320px;
+    }
+    .chart-box canvas, .chart-box-lg canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-top: 12px;
+      justify-content: center;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    #chart-tooltip {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.95);
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      box-shadow: var(--shadow-md);
+      display: none;
+      max-width: 240px;
+      line-height: 1.4;
+    }
+
+    /* ==========================================================================
+       7. MODALS & TOASTS
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-xl);
+      max-width: 440px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    #toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+      width: calc(100vw - 40px);
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      color: #ffffff;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      animation: slideUp 0.22s ease;
+    }
+    .toast.success { background: #065f46; }
+    .toast.info { background: #1e293b; }
+    .toast.warning { background: #92400e; }
+    .toast.error { background: #9f1239; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state h4 {
+      color: var(--text-primary);
+      font-size: 0.98rem;
+      margin-bottom: 4px;
+    }
+    .empty-state p {
+      font-size: 0.82rem;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+
+    /* Insight Box */
+    .insight-box {
+      background: var(--brand-50);
+      border: 1px solid var(--brand-100);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+    }
+    .insight-box h4 {
+      color: var(--brand-700);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .insight-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+    }
+
+    /* Utility Classes */
+    .text-emerald { color: var(--emerald-600); }
+    .text-rose { color: var(--rose-600); }
+    .text-brand { color: var(--brand-600); }
+    .text-muted { color: var(--text-muted); }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .flex-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .flex-center { display: flex; align-items: center; gap: 8px; }
+    .mt-2 { margin-top: 8px; }
+    .mt-4 { margin-top: 16px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mb-4 { margin-bottom: 16px; }
+
+    /* ==========================================================================
+       8. PRINT STYLES FOR MONTHLY FINANCIAL STATEMENT
+       ========================================================================== */
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print, .sidebar, .mobile-header, .drawer-overlay, #toast-container, #chart-tooltip {
+        display: none !important;
+      }
+      .main-content {
+        margin-left: 0 !important;
+      }
+      .workspace {
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      .card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+      }
+    }
+    #login { position:fixed; inset:0; z-index:60; background:var(--bg-app); display:flex; justify-content:center; padding:16px; overflow:auto; }
+    #login form { margin:auto; max-height:none; }
+    body.signed-in #login { display:none; }
+    body:not(.signed-in) .app-shell { visibility:hidden; }
+    #toast-container { z-index:70; }
+    :root { box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+    .mobile-header { top:env(safe-area-inset-top,0px); }
+    /* Fit every screen: grid columns may shrink, wide tables scroll inside their card */
+    [class*="grid"] > *, .stack-md, .stack-md > *, .card, .app-shell > *, main { min-width:0; max-width:100%; }
+    .table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    @media (max-width: 767px) {
+      input, select, textarea { font-size:16px !important; }
+      .flex-center, .flex-between, .card-header { flex-wrap:wrap; }
+      .mobile-header, .mobile-header div { flex-wrap:nowrap; }
+      .mobile-header input { max-width:150px; font-size:13px !important; padding-left:2px; padding-right:2px; }
+      .mobile-header .brand-title { font-size:14px; white-space:nowrap; }
+      .mobile-header .brand-title + * { display:none; }
+    }
+    @media (max-width: 359px) {
+      .mobile-header { padding-left:8px; padding-right:8px; gap:4px; }
+      .mobile-header .flex-center { gap:2px; flex-wrap:nowrap; }
+      .mobile-header input { max-width:112px; }
+      .month-control { gap:0; padding-left:0; padding-right:0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Interactive Chart Tooltip -->
+  <div id="chart-tooltip"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Hidden File Input for Offline JSON Restore -->
+  <input type="file" id="json-import-input" accept=".json,application/json" style="display:none" />
+
+  <!-- Reusable Confirmation Modal -->
+  <div id="confirm-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="flex-center mb-2">
+        <span style="color: var(--amber-600); display:flex;" id="confirm-icon"></span>
+        <h3 id="confirm-title" class="card-title">Confirm Action</h3>
+      </div>
+      <p id="confirm-message" style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.55;">Are you sure?</p>
+      <div class="modal-actions">
+        <button id="confirm-cancel-btn" class="btn btn-secondary">Cancel</button>
+        <button id="confirm-ok-btn" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Savings Contribution Modal -->
+  <div id="pass-modal" class="modal-backdrop">
+<form id="pass-form" class="modal-card stack-md" onsubmit="changeOwnPassword(event)">
+<h3 class="card-title">Change password</h3>
+<label class="form-label">Current password <input id="own-old" type="password" class="form-control" required autocomplete="current-password"></label>
+<label class="form-label">New password <input id="own-new" type="password" class="form-control" required autocomplete="new-password"></label>
+<label class="form-label">Confirm new password <input id="own-again" type="password" class="form-control" required autocomplete="new-password"></label>
+<div class="modal-actions">
+<button type="button" class="btn btn-secondary" onclick="togglePassModal(false)">Cancel</button>
+<button class="btn btn-primary">Change password</button>
+</div>
+</form>
+</div>
+
+<div id="contribution-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="flex-between mb-4">
+        <h3 class="card-title">Add Savings Contribution</h3>
+        <button type="button" class="btn-icon" onclick="closeContributionModal()" aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="modal-contribution-form" onsubmit="handleModalContributionSubmit(event)" class="stack-md">
+        <input type="hidden" id="modal-goal-id" />
+        <div class="form-group">
+          <label class="form-label">Savings Goal</label>
+          <input type="text" id="modal-goal-name" class="form-control" disabled style="background: var(--bg-muted); font-weight: 700;" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Deposit Date</label>
+            <input type="date" id="modal-contrib-date" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount ($)</label>
+            <input type="number" id="modal-contrib-amount" step="0.01" min="0.01" placeholder="250.00" class="form-control" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Note (Optional)</label>
+          <input type="text" id="modal-contrib-note" placeholder="e.g., Monthly Reserve Transfer" class="form-control" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeContributionModal()">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Save Contribution</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="login" class="no-print">
+    <form class="modal-card stack-md" onsubmit="login(event)">
+      <div class="flex-between"><strong class="brand-title">SMART LEDGER</strong><select class="form-control lang-select" aria-label="Language" onchange="setLang(this.value)" style="width:auto;padding:5px 8px"><option value="en">English</option><option value="om">Afaan Oromoo</option><option value="am">አማርኛ</option></select></div>
+      <div class="form-row-2">
+        <button type="button" id="role-user" class="btn btn-primary" onclick="setRole('user')">User</button>
+        <button type="button" id="role-admin" class="btn btn-secondary" onclick="setRole('admin')">Admin</button>
+      </div>
+      <label class="form-label">Username <input id="login-name" class="form-control" required autocomplete="username"></label>
+      <label class="form-label">Password <input id="login-pass" type="password" class="form-control" required autocomplete="current-password"></label>
+      <div id="user-only" class="stack-md">
+        <label class="form-label">Access code (first time only) <input id="login-code" class="form-control" autocomplete="off"></label>
+        <details class="card">
+          <summary class="font-bold" style="cursor:pointer">Payment Information</summary>
+          <div class="stack-md">
+          <p>To use this app you must pay first. Choose a payment method and send your request. After paying, send the payment screenshot to the admin on WhatsApp.</p>
+          <label class="form-label">Payment method <select id="pay-method" class="form-control">
+            <option value="CBE">CBE account</option>
+            <option value="Telebirr">Telebirr</option>
+          </select></label>
+          <input id="contact" class="form-control" placeholder="Phone number or email address">
+          <a class="btn btn-emerald btn-full" href="#" target="_blank" rel="noopener" onclick="requestAccount(event)">Request payment account</a>
+          <a class="btn btn-secondary btn-full" href="https://wa.me/251913684392?text=SMART%20LEDGER%3A%20here%20is%20my%20payment%20screenshot." target="_blank" rel="noopener">Send payment screenshot</a>
+          </div>
+        </details>
+      </div>
+      <button class="btn btn-primary btn-full">Log in</button>
+    </form>
+  </div>
+
+  <!-- Application Shell -->
+  <div class="app-shell">
+
+    <!-- Mobile Top Header -->
+    <header class="mobile-header no-print">
+      <div class="flex-center">
+        <div class="brand-logo" style="width:34px; height:34px;">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
+        <div>
+          <div class="brand-title" style="font-size:0.98rem;">SMART LEDGER</div>
+          <div class="brand-sub" style="font-size:0.68rem;">100% Offline Ready</div>
+        </div>
+      </div>
+      <div class="flex-center">
+        <input type="month" id="mobile-month-picker" class="form-control" style="padding:5px 8px; font-size:0.78rem; font-weight:700; width:auto;" />
+        <button id="open-drawer-btn" class="btn-icon" aria-label="Open Navigation">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-drawer" class="drawer-overlay no-print">
+      <div class="drawer-panel" onclick="event.stopPropagation()">
+        <div>
+          <div class="flex-between" style="padding-bottom:16px; border-bottom:1px solid var(--border-color);">
+            <div class="flex-center">
+              <div class="brand-logo" style="width:36px; height:36px;">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              </div>
+              <span class="brand-title">SMART LEDGER</span>
+            </div>
+            <button id="close-drawer-btn" class="btn-icon" aria-label="Close Menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <nav id="mobile-nav-list" class="nav-list"></nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <button onclick="exportJSONBackup()" class="btn btn-secondary btn-sm btn-full">Export JSON Backup</button>
+          <button onclick="triggerJSONImport()" class="btn btn-secondary btn-sm btn-full">Restore JSON Backup</button>
+          <button onclick="promptClearAllData()" class="btn btn-soft-rose btn-sm btn-full">Reset All Data</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar no-print">
+      <div>
+        <div class="brand-box">
+          <div class="brand-logo">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          </div>
+          <div>
+            <div class="brand-title">SMART LEDGER</div>
+            <div class="brand-sub">
+              <span class="dot" style="background: var(--emerald-600);"></span>
+              100% Offline Mode
+            </div>
+          </div>
+        </div>
+        <nav id="desktop-nav-list" class="nav-list"></nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="offline-pill">
+          <strong>Local-First Storage</strong>
+          Zero internet required. Data stays securely in your browser.
+        </div>
+        <div class="form-row-2" style="gap:6px;">
+          <button onclick="exportJSONBackup()" class="btn btn-secondary btn-sm" title="Download Offline Backup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Backup
+          </button>
+          <button onclick="triggerJSONImport()" class="btn btn-secondary btn-sm" title="Restore Offline Backup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Restore
+          </button>
+        </div>
+        <button onclick="promptClearAllData()" class="btn btn-soft-rose btn-sm btn-full">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          Reset / Clear Data
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <div class="workspace">
+        <div class="flex-center no-print" style="justify-content:flex-end;flex-wrap:wrap;margin-bottom:12px"><select class="form-control lang-select" aria-label="Language" onchange="setLang(this.value)" style="width:auto;padding:5px 8px"><option value="en">English</option><option value="om">Afaan Oromoo</option><option value="am">አማርኛ</option></select><strong id="who" data-raw></strong><button id="own-pass-btn" class="btn btn-secondary btn-sm" onclick="togglePassModal(true)">Change password</button><button class="btn btn-secondary btn-sm" onclick="logout()">Log out</button></div>
+        <!-- Top Header Bar -->
+        <div class="topbar no-print">
+          <div>
+            <h1 id="page-title" class="page-title">Dashboard Overview</h1>
+            <p id="page-subtitle" class="page-subtitle">Monthly cash flow summary, budget health, and key household trends.</p>
+          </div>
+
+          <div class="month-control">
+            <button id="prev-month-btn" class="btn-icon" title="Previous Month" aria-label="Previous Month">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span style="color: var(--brand-600); display:flex; align-items:center; padding-left:4px;">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </span>
+            <input type="month" id="desktop-month-picker" aria-label="Select Month" />
+            <button id="next-month-btn" class="btn-icon" title="Next Month" aria-label="Next Month">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active View Container -->
+        <div id="view-container"></div>
+      </div>
+    </main>
+  </div>
+
+  <script type="text/plain" id="dict">
+Payment Information|Odeeffannoo Kaffaltii|የክፍያ መረጃ
+To use this app you must pay first. Choose a payment method and send your request. After paying, send the payment screenshot to the admin on WhatsApp.|App kana fayyadamuuf dura kaffaluu qabdu. Mala kaffaltii filadhaa gaaffii ergaa. Erga kaffaltanii booda suuraa kaffaltii WhatsApp bulchaatti ergaa.|ይህን መተግበሪያ ለመጠቀም መጀመሪያ መክፈል አለብዎት። የክፍያ ዘዴ ይምረጡና ጥያቄ ይላኩ። ከከፈሉ በኋላ የክፍያውን screenshot በWhatsApp ለአስተዳዳሪው ይላኩ።
+Payment method|Mala kaffaltii|የክፍያ ዘዴ
+CBE account|Herrega CBE|የCBE ሂሳብ
+Telebirr|Telebirr|ቴሌብር
+Request payment account|Herrega kaffaltii gaafadhu|የክፍያ ሂሳብ ጠይቅ
+Send payment screenshot|Suuraa kaffaltii ergi|የክፍያ screenshot ላክ
+Phone number or email address|Lakkoofsa bilbilaa ykn email|ስልክ ቁጥር ወይም ኢሜይል
+First, middle and last name, or email|Maqaa, maqaa abbaa, akaakayyuu ykn email|ስም፣ የአባት ስም፣ የአያት ስም ወይም ኢሜይል
+Enter first, middle and last name, or an email address.|Maqaa guutuu (sadii) ykn email galchi.|ሙሉ ስም (ሦስት) ወይም ኢሜይል ያስገቡ።
+Enter a valid phone number or email address.|Lakkoofsa bilbilaa ykn email sirrii galchi.|ትክክለኛ ስልክ ቁጥር ወይም ኢሜይል ያስገቡ።
+Password needs uppercase, lowercase, number and special character (at least 6).|Jechi icciitii qubee guddaa, xiqqaa, lakkoofsa fi mallattoo addaa qabaachuu qaba (yoo xiqqaate 6).|የይለፍ ቃል ትልቅ እና ትንሽ ፊደል፣ ቁጥር እና ልዩ ምልክት ያስፈልገዋል (ቢያንስ 6)።
+Create users and change passwords.|Fayyadamtoota uumi, jecha icciitii jijjiiri.|ተጠቃሚ ይፍጠሩ፣ የይለፍ ቃል ይቀይሩ።
+Create user (after payment)|Fayyadamaa uumi (kaffaltii booda)|ተጠቃሚ ፍጠር (ከክፍያ በኋላ)
+Create user|Fayyadamaa uumi|ተጠቃሚ ፍጠር
+New password|Jecha icciitii haaraa|አዲስ የይለፍ ቃል
+Change password|Jecha icciitii jijjiiri|የይለፍ ቃል ቀይር
+Access code (send it to the user on WhatsApp)|Koodii seensaa (WhatsApp'n fayyadamaaf ergi)|የመግቢያ ኮድ (በWhatsApp ለተጠቃሚው ይላኩ)
+Access code (first time only)|Koodii seensaa (yeroo jalqabaa qofa)|የመግቢያ ኮድ (ለመጀመሪያ ጊዜ ብቻ)
+Invalid access code.|Koodiin seensaa sirrii miti.|የመግቢያ ኮዱ ትክክል አይደለም።
+Saved. Send the access code to the user.|Olkaa'ameera. Koodii seensaa fayyadamaaf ergi.|ተቀምጧል። የመግቢያ ኮዱን ለተጠቃሚው ይላኩ።
+That username is taken.|Maqaan kun qabameera.|ይህ ስም ተይዟል።
+Delete user?|Fayyadamaa haquu?|ተጠቃሚው ይሰረዝ?
+This removes the account and its records on this device.|Herregaa fi galmee isaa meeshaa kana irraa haqa.|መለያውና መዝገቦቹ ከዚህ መሣሪያ ይሰረዛሉ።
+The file was not saved.|Faayiliin hin olkaa'amne.|ፋይሉ አልተቀመጠም።
+Admin Page|Fuula Bulchaa|የአስተዳዳሪ ገጽ
+Create users and change passwords.|Herrega fayyadamtoota hundaa ji'a filatameef.|የተመረጠው ወር የሁሉም ተጠቃሚዎች መለያ።
+Admin|Bulchaa|አስተዳዳሪ
+User|Fayyadamaa|ተጠቃሚ
+Username|Maqaa fayyadamaa|የተጠቃሚ ስም
+Password|Jecha icciitii|የይለፍ ቃል
+Log in|Seeni|ግባ
+Log out|Ba'i|ውጣ
+Wrong username or password.|Maqaan ykn jechi icciitii sirrii miti.|የተጠቃሚ ስም ወይም የይለፍ ቃል ተሳስቷል።
+Open records|Galmee bani|መዝገብ ክፈት
+Dashboard Overview|Cuunfaa Daashboordii|ዳሽቦርድ አጠቃላይ እይታ
+Income Registration|Galmee Galii|የገቢ ምዝገባ
+Expense Classification|Qoodinsa Baasii|የወጪ ምደባ
+Monthly Budgets|Baajata Ji'aa|ወርሃዊ በጀት
+Savings Tracking|Hordoffii Qusannaa|የቁጠባ ክትትል
+Financial Charts|Chaartii Faayinaansii|የፋይናንስ ገበታዎች
+Monthly Reports|Gabaasa Ji'aa|ወርሃዊ ሪፖርት
+Monthly cash flow summary, budget health, and key household trends.|Cuunfaa sochii maallaqaa, haala baajataa fi adeemsa maatii.|ወርሃዊ የገንዘብ ፍሰት፣ የበጀት ሁኔታ እና የቤተሰብ አዝማሚያ።
+Register and filter all household income sources and earners.|Madda galii fi galii argamsiistota galmeessi, calali.|የገቢ ምንጮችን እና ገቢ አስገቢዎችን ይመዝግቡ፣ ያጣሩ።
+Log, categorize, and filter household expenditures and payment methods.|Baasii fi mala kaffaltii galmeessi, qoodi, calali.|ወጪዎችን እና የክፍያ ዘዴዎችን ይመዝግቡ፣ ይመድቡ፣ ያጣሩ።
+Set monthly budget caps per category and monitor real-time adherence.|Daangaa baajata ramaddii hundaa kaa'iitii hordofi.|ለእያንዳንዱ ምድብ የበጀት ገደብ ያስቀምጡ፣ ይከታተሉ።
+Create household savings goals and track monthly deposits.|Galma qusannaa uumiitii kuusaa ji'aa hordofi.|የቁጠባ ግቦችን ይፍጠሩ፣ ወርሃዊ ተቀማጭን ይከታተሉ።
+Interactive offline canvas analytics for spending, budgets, and trends.|Xiinxala baasii, baajataa fi adeemsaa interneetii malee.|የወጪ፣ የበጀት እና የአዝማሚያ ትንተና ያለ ኢንተርኔት።
+Executive financial statement, CSV export, and JSON backup.|Ibsa faayinaansii, CSV fi kuusaa JSON.|የፋይናንስ መግለጫ፣ CSV እና JSON ምትኬ።
+Salary|Mindaa|ደመወዝ
+Cash on Hand|Maallaqa harka jiru|በእጅ ያለ ጥሬ ገንዘብ
+Sales of Fixed Asset|Gurgurtaa qabeenya dhaabbataa|የቋሚ ንብረት ሽያጭ
+Money Borrowed|Maallaqa liqeeffame|የተበደሩት ገንዘብ
+Bank Interest|Dhala baankii|የባንክ ወለድ
+Gov’t Tax|Gibira mootummaa|የመንግሥት ግብር
+Labor Fee|Kaffaltii humnaa|የጉልበት ክፍያ
+Loan Return|Deebii liqii|የብድር ክፍያ
+Rental Fee|Kaffaltii kiraa|የኪራይ ክፍያ
+Current password|Jecha icciitii ammaa|የአሁኑ የይለፍ ቃል
+Confirm new password|Jecha icciitii haaraa mirkaneessi|አዲሱን የይለፍ ቃል ያረጋግጡ
+Current password is wrong.|Jechi icciitii ammaa sirrii miti.|የአሁኑ የይለፍ ቃል ተሳስቷል።
+New passwords do not match.|Jechoonni icciitii haaraan wal hin siman.|አዲሶቹ የይለፍ ቃላት አይመሳሰሉም።
+Password changed.|Jechi icciitii jijjiirameera.|የይለፍ ቃል ተቀይሯል።
+Freelance|Hojii dhuunfaa|ነፃ ሥራ
+Business|Daldala|ንግድ
+Investments|Invastimantii|ኢንቨስትመንት
+Rental Income|Galii kiraa|የኪራይ ገቢ
+Other|Kan biroo|ሌላ
+Housing|Mana jireenyaa|መኖሪያ ቤት
+Utilities|Tajaajila (ibsaa, bishaan)|መገልገያዎች
+Groceries|Asbeezaa|አስቤዛ
+Transportation|Geejjiba|መጓጓዣ
+Healthcare|Fayyaa|ጤና
+Education|Barnoota|ትምህርት
+Entertainment|Bashannana|መዝናኛ
+Dining Out|Nyaata alaa|የውጭ ምግብ
+Bank Transfer|Dabarsa baankii|የባንክ ዝውውር
+Debit Card|Kaardii debiitii|ዴቢት ካርድ
+Credit Card|Kaardii liqii|ክሬዲት ካርድ
+Cash|Maallaqa callaa|ጥሬ ገንዘብ
+Mobile Wallet|Waaleetii mobaayilaa|የሞባይል ዋሌት
+Household|Maatii|ቤተሰብ
+Expense|Baasii|ወጪ
+Income|Galii|ገቢ
+Expenses|Baasiiwwan|ወጪዎች
+Net Savings|Qusannaa qulqulluu|የተጣራ ቁጠባ
+Total Income|Galii waliigalaa|ጠቅላላ ገቢ
+Total Expenses|Baasii waliigalaa|ጠቅላላ ወጪ
+Savings Rate|Dhibbeentaa qusannaa|የቁጠባ መጠን
+Savings Rate:|Dhibbeentaa qusannaa:|የቁጠባ መጠን፦
+{} entries in {}|Galmee {0} {1} keessatti|በ{1} ውስጥ {0} ምዝገባ
+{} recorded expenses|Baasii galmaa'e {}|{} የተመዘገቡ ወጪዎች
+Positive monthly cash surplus|Maallaqni ji'aa hafeera|ወርሃዊ ትርፍ አለ
+Expenses exceeded monthly income|Baasiin galii ji'aa caaleera|ወጪ ከወር ገቢ በልጧል
+Household Command Center — {}|Giddugala to'annoo maatii — {}|የቤተሰብ መቆጣጠሪያ ማዕከል — {}
+Register earnings, classify expenses, monitor budget caps, or review your monthly statement.|Galii galmeessi, baasii qoodi, baajata hordofi, gabaasa ilaali.|ገቢ ይመዝግቡ፣ ወጪ ይመድቡ፣ በጀት ይከታተሉ፣ መግለጫ ይመልከቱ።
+Add Income|Galii dabali|ገቢ ጨምር
+Log Expense|Baasii galmeessi|ወጪ መዝግብ
+Monthly Report|Gabaasa ji'aa|ወርሃዊ ሪፖርት
+Monthly Report — {}|Gabaasa ji'aa — {}|ወርሃዊ ሪፖርት — {}
+6-Month Cash Flow Trend|Sochii maallaqaa ji'a 6|የ6 ወር የገንዘብ ፍሰት
+Income vs. Expenses bars & Net Savings trajectory|Galii, baasii fi qusannaa|ገቢ፣ ወጪ እና ቁጠባ
+Full Analytics →|Xiinxala guutuu →|ሙሉ ትንተና →
+Expense Breakdown|Qoodama baasii|የወጪ ክፍፍል
+All Expenses →|Baasii hunda →|ሁሉም ወጪዎች →
+No expenses recorded|Baasiin hin galmoofne|ምንም ወጪ አልተመዘገበም
+Log expenses for {} to view category distribution.|Qoodama ilaaluuf baasii {} galmeessi.|ክፍፍሉን ለማየት የ{} ወጪ ይመዝግቡ።
+Budget Watchlist|Hordoffii baajataa|የበጀት ክትትል
+Categories closest to or exceeding monthly limits|Ramaddiiwwan daangaatti dhihaatan ykn darban|ወደ ገደብ የተቃረቡ ወይም ያለፉ ምድቦች
+Manage Budgets →|Baajata bulchi →|በጀት አስተዳድር →
+Recent Monthly Activity|Sochii dhiyoo|የቅርብ እንቅስቃሴ
+Latest income and expense entries|Galmee galii fi baasii dhiyoo|የቅርብ ገቢና ወጪ
+No transactions yet|Sochiin hin jiru|እስካሁን ግብይት የለም
+Start by adding income or expenses for {}.|Galii ykn baasii {} dabaluun jalqabi.|የ{} ገቢ ወይም ወጪ በማከል ይጀምሩ።
+{} • {} • {}|{} • {} • {}|{} • {} • {}
+Edit Income Entry|Galii sirreessi|ገቢ አስተካክል
+Register New Income|Galii haaraa galmeessi|አዲስ ገቢ መዝግብ
+Edit Expense|Baasii sirreessi|ወጪ አስተካክል
+Classify New Expense|Baasii haaraa qoodi|አዲስ ወጪ መድብ
+Cancel|Haqi|ሰርዝ
+Confirm|Mirkaneessi|አረጋግጥ
+Date|Guyyaa|ቀን
+Member / Earner|Miseensa|አባል
+Income Source / Title|Madda galii|የገቢ ምንጭ
+Category|Ramaddii|ምድብ
+Amount ($)|Hamma ($)|መጠን ($)
+Amount|Hamma|መጠን
+Notes (Optional)|Yaadannoo (dirqama miti)|ማስታወሻ (አማራጭ)
+Note (Optional)|Yaadannoo (dirqama miti)|ማስታወሻ (አማራጭ)
+Note|Yaadannoo|ማስታወሻ
+Update Income Entry|Galii haaromsi|ገቢ አዘምን
+Save Income Entry|Galii olkaa'i|ገቢ አስቀምጥ
+Income Ledger — {}|Galmee galii — {}|የገቢ መዝገብ — {}
+Expense Ledger — {}|Galmee baasii — {}|የወጪ መዝገብ — {}
+Showing {} of {} registered entries|Galmee {1} keessaa {0} agarsiisaa jira|ከ{1} ምዝገባ {0} እየታየ ነው
+Showing {} of {} logged expenses|Baasii {1} keessaa {0} agarsiisaa jira|ከ{1} ወጪ {0} እየታየ ነው
+Total: {}|Waliigala: {}|ድምር፦ {}
+All Categories|Ramaddii hunda|ሁሉም ምድቦች
+Source / Title|Madda|ምንጭ
+Member|Miseensa|አባል
+Actions|Gocha|ተግባር
+Action|Gocha|ተግባር
+Edit|Sirreessi|አስተካክል
+Delete|Balleessi|ሰርዝ
+Remove|Haqi|አስወግድ
+No matching income records|Galmeen galii hin argamne|የገቢ መዝገብ አልተገኘም
+Use the form on the left to register household income or clear your active filter.|Galii galmeessuuf unka fayyadami ykn calaltuu haqi.|ገቢ ለመመዝገብ ቅጹን ይጠቀሙ ወይም ማጣሪያውን ያጽዱ።
+Delete Income Entry?|Galii kana balleessi?|ይህ ገቢ ይሰረዝ?
+Are you sure you want to remove this income record?|Galmee galii kana haquu barbaaddaa?|ይህን የገቢ መዝገብ ማስወገድ ይፈልጋሉ?
+Delete Expense Entry?|Baasii kana balleessi?|ይህ ወጪ ይሰረዝ?
+Are you sure you want to remove this expense record?|Galmee baasii kana haquu barbaaddaa?|ይህን የወጪ መዝገብ ማስወገድ ይፈልጋሉ?
+Income registered!|Galiin galmaa'eera!|ገቢው ተመዝግቧል!
+Income entry updated!|Galiin haaromfameera!|ገቢው ተዘምኗል!
+Income entry deleted.|Galiin haqameera.|ገቢው ተሰርዟል።
+Expense classified and saved!|Baasiin galmaa'eera!|ወጪው ተመዝግቧል!
+Expense updated!|Baasiin haaromfameera!|ወጪው ተዘምኗል!
+Expense deleted.|Baasiin haqameera.|ወጪው ተሰርዟል።
+Please enter a valid date, source title, and positive amount.|Guyyaa, madda fi hamma sirrii galchi.|ትክክለኛ ቀን፣ ምንጭ እና መጠን ያስገቡ።
+Please enter a valid date, description, and positive amount.|Guyyaa, ibsa fi hamma sirrii galchi.|ትክክለኛ ቀን፣ መግለጫ እና መጠን ያስገቡ።
+Payment Method|Mala kaffaltii|የክፍያ ዘዴ
+Expense Description|Ibsa baasii|የወጪ መግለጫ
+Description|Ibsa|መግለጫ
+Method|Mala|ዘዴ
+Update Expense|Baasii haaromsi|ወጪ አዘምን
+Monthly Budget Allocation — {}|Ramaddii baajata ji'aa — {}|ወርሃዊ የበጀት ድልድል — {}
+Set spending caps per category. Progress updates live against logged expenses.|Daangaa baasii ramaddii hundaa kaa'i.|ለእያንዳንዱ ምድብ የወጪ ገደብ ያስቀምጡ።
+Copy Previous Month's Budget|Baajata ji'a darbee garagalchi|ያለፈውን ወር በጀት ቅዳ
+Save as Default Template|Akka durtiitti olkaa'i|እንደ ነባሪ አስቀምጥ
+Total Monthly Budget|Baajata ji'aa waliigalaa|ጠቅላላ ወርሃዊ በጀት
+{}% of monthly income|Galii ji'aa keessaa {}%|የወር ገቢ {}%
+Add income to compare|Wal bira qabuuf galii dabali|ለማነጻጸር ገቢ ይጨምሩ
+Actual Spent|Kan baasii ta'e|የወጣው
+{}% of total budget used|Baajata keessaa {}% fayyadameera|ከጠቅላላ በጀት {}% ተጠቅመዋል
+Remaining Balance|Haftee|ቀሪ ሂሳብ
+Over Budget By|Baajata kan caale|ከበጀት ያለፈ
+Within household budget caps|Daangaa baajataa keessa|በበጀት ገደብ ውስጥ
+Exceeded planned monthly ceiling|Daangaa ji'aa darbeera|የወሩ ገደብ ታልፏል
+Healthy (<75%)|Gaarii (<75%)|ጥሩ (<75%)
+Over Limit (>=100%)|Daangaa darbe (>=100%)|ገደብ ያለፈ (>=100%)
+Watch (75-99%)|Eeggannoo (75-99%)|ጥንቃቄ (75-99%)
+Monthly Budget Cap ($)|Daangaa baajata ji'aa ($)|ወርሃዊ የበጀት ገደብ ($)
+Spent:|Baasii:|የወጣ፦
+${} left|${} hafe|${} ቀርቷል
+${} over|${} caale|${} አልፏል
+{}% utilized|{}% fayyadameera|{}% ጥቅም ላይ ውሏል
+{} budget updated to {}|Baajanni {} gara {} haaromfameera|የ{} በጀት ወደ {} ተዘምኗል
+No custom budget found for {}.|Baajanni {} hin argamne.|የ{} በጀት አልተገኘም።
+Copied budget limits from {}.|Baajanni {} irraa garagalfameera.|የ{} በጀት ተቀድቷል።
+Saved current budget caps as default template!|Baajanni akka durtiitti olkaa'ameera!|በጀቱ እንደ ነባሪ ተቀምጧል!
+Monthly Net Cash Surplus|Hafaa maallaqaa ji'aa|ወርሃዊ የተጣራ ትርፍ
+Goal Deposits ({})|Kuusaa galmaa ({})|የግብ ተቀማጭ ({})
+{} logged deposits this month|Ji'a kana kuusaa {}|በዚህ ወር {} ተቀማጭ
+Total Household Reserve|Kuusaa maatii waliigalaa|ጠቅላላ የቤተሰብ ቁጠባ
+{}% of ${} combined target|Galma waliigalaa ${1} keessaa {0}%|ከጠቅላላ ግብ ${1} ውስጥ {0}%
+Create Savings Goal|Galma qusannaa uumi|የቁጠባ ግብ ፍጠር
+Goal Name|Maqaa galmaa|የግብ ስም
+Target Amount ($)|Hamma galmaa ($)|የግብ መጠን ($)
+Current Saved ($)|Qusannaa ammaa ($)|አሁን የተቆጠበ ($)
+Target Date|Guyyaa galmaa|የግብ ቀን
+Target Date: {}|Guyyaa galmaa: {}|የግብ ቀን፦ {}
+Add Savings Goal|Galma qusannaa dabali|የቁጠባ ግብ ጨምር
+Household Savings Goals|Galmoota qusannaa maatii|የቤተሰብ የቁጠባ ግቦች
+Click "+ Add Contribution" on any goal to record a deposit|Kuusaa galmeessuuf "+ Kuusaa dabali" cuqaasi|ተቀማጭ ለመመዝገብ "+ ተቀማጭ ጨምር" ይጫኑ
++ Add Contribution|+ Kuusaa dabali|+ ተቀማጭ ጨምር
+of ${}|${} keessaa|ከ ${}
+{}% ({} left)|{}% ({} hafe)|{}% ({} ቀርቷል)
+{}% (Reached!)|{}% (Galmaan ga'eera!)|{}% (ተደርሷል!)
+Delete Goal|Galma balleessi|ግብ ሰርዝ
+No savings goals yet|Galmi qusannaa hin jiru|እስካሁን የቁጠባ ግብ የለም
+Create your first household savings goal using the form on the left.|Unka fayyadamuun galma jalqabaa uumi.|ቅጹን በመጠቀም የመጀመሪያ ግብዎን ይፍጠሩ።
+Contribution Log — {}|Galmee kuusaa — {}|የተቀማጭ መዝገብ — {}
+Savings Goal|Galma qusannaa|የቁጠባ ግብ
+No savings contributions recorded in {}.|{} keessatti kuusaan hin galmoofne.|በ{} ተቀማጭ አልተመዘገበም።
+Add Savings Contribution|Kuusaa qusannaa dabali|የቁጠባ ተቀማጭ ጨምር
+Deposit Date|Guyyaa kuusaa|የተቀማጭ ቀን
+Save Contribution|Kuusaa olkaa'i|ተቀማጭ አስቀምጥ
+Please enter a valid goal name and target amount.|Maqaa fi hamma galmaa sirrii galchi.|ትክክለኛ የግብ ስም እና መጠን ያስገቡ።
+Savings goal "{}" created!|Galmi qusannaa "{}" uumameera!|የቁጠባ ግብ "{}" ተፈጥሯል!
+Please enter a valid date and positive deposit amount.|Guyyaa fi hamma sirrii galchi.|ትክክለኛ ቀን እና መጠን ያስገቡ።
+Added {} to {}!|{} gara {}tti dabalameera!|{} ወደ {} ተጨምሯል!
+Delete Savings Goal?|Galma qusannaa balleessi?|የቁጠባ ግብ ይሰረዝ?
+This will remove the savings goal and its deposit history.|Galmaa fi seenaa kuusaa isaa ni haqa.|ግቡ እና የተቀማጭ ታሪኩ ይሰረዛሉ።
+Savings goal deleted.|Galmi haqameera.|ግቡ ተሰርዟል።
+Contribution removed.|Kuusaan haqameera.|ተቀማጩ ተወግዷል።
+Expense Breakdown by Category|Qoodama baasii ramaddiidhaan|የወጪ ክፍፍል በምድብ
+{} • Hover slices for exact values|{} • Gatii ilaaluuf irra geessi|{} • ዋጋ ለማየት ክፍሉን ይንኩ
+No expenses logged|Baasiin hin galmoofne|ወጪ አልተመዘገበም
+Add expenses in {} to render the chart.|Chaartii arguuf baasii {} dabali.|ገበታውን ለማየት የ{} ወጪ ያክሉ።
+Budget vs. Actual Spending|Baajata fi baasii qabatamaa|በጀት እና ትክክለኛ ወጪ
+Category spending against planned monthly caps|Baasii ramaddii daangaa wajjin|የምድብ ወጪ ከገደብ ጋር
+Planned Budget|Baajata karoorfame|የታቀደ በጀት
+Within Budget|Baajata keessa|በበጀት ውስጥ
+Over Budget|Baajata ol|ከበጀት በላይ
+TOTAL SPENT|BAASII|ጠቅላላ ወጪ
+6-Month Income vs. Expenses vs. Net Savings|Galii, baasii fi qusannaa ji'a 6|የ6 ወር ገቢ፣ ወጪ እና ቁጠባ
+Multi-month household inflow, outflow, and net surplus comparison|Wal bira qabiinsa ji'oota hedduu|የብዙ ወራት ንጽጽር
+{} — Income|{} — Galii|{} — ገቢ
+{} — Expenses|{} — Baasii|{} — ወጪ
+{} — Net Savings|{} — Qusannaa qulqulluu|{} — የተጣራ ቁጠባ
+Category Spending Breakdown — {}|Qoodama baasii ramaddii — {}|የምድብ ወጪ ዝርዝር — {}
+Budget Cap|Daangaa baajataa|የበጀት ገደብ
+Share of Spend|Qooda baasii|የወጪ ድርሻ
+Variance|Garaagarummaa|ልዩነት
+Budget|Baajata|በጀት
+Actual|Qabatamaa|ትክክለኛ
+Goal|Galma|ግብ
+Saved / Target|Qusatame / Galma|የተቆጠበ / ግብ
+Progress|Adeemsa|ሂደት
+Offline Export & Statement Actions|Gabaasa baasuu (interneetii malee)|መግለጫ ማውጫ (ያለ ኢንተርኔት)
+Export monthly CSV, or backup/restore your entire database offline.|CSV baasi, ykn kuusaa olkaa'i/deebisi.|CSV ያውጡ፣ ወይም ምትኬ ያስቀምጡ/ይመልሱ።
+Export JSON Backup|Kuusaa JSON baasi|JSON ምትኬ አውጣ
+Import JSON Backup|Kuusaa JSON galchi|JSON ምትኬ አስገባ
+Restore JSON Backup|Kuusaa JSON deebisi|JSON ምትኬ መልስ
+Export Monthly CSV|CSV ji'aa baasi|ወርሃዊ CSV አውጣ
+SMART LEDGER Household Financial Statement|Ibsa faayinaansii maatii SMART LEDGER|የSMART LEDGER የቤተሰብ የፋይናንስ መግለጫ
+Period:|Yeroo:|ጊዜ፦
+Generated:|Kan qophaa'e:|የተዘጋጀበት፦
+Income Received|Galii argame|የተቀበለ ገቢ
+Expenses Paid|Baasii kaffalame|የተከፈለ ወጪ
+Automated Financial Health Insights|Xiinxala haala faayinaansii|የፋይናንስ ጤና ትንታኔ
+1. Income Summary by Source|1. Cuunfaa galii|1. የገቢ ማጠቃለያ
+2. Savings Goals Status|2. Haala galma qusannaa|2. የቁጠባ ግቦች ሁኔታ
+3. Expense Breakdown & Budget Variance|3. Qoodama baasii fi baajataa|3. የወጪ እና የበጀት ልዩነት
+No income recorded|Galiin hin galmoofne|ገቢ አልተመዘገበም
+No savings goals configured|Galmi qusannaa hin kaa'amne|የቁጠባ ግብ የለም
+No financial transactions were logged for this month. Record income or expenses to generate cash-flow diagnostics.|Ji'a kana sochiin hin galmoofne. Galii ykn baasii galmeessi.|በዚህ ወር ግብይት አልተመዘገበም። ገቢ ወይም ወጪ ይመዝግቡ።
+Strong savings discipline: Your household saved {}% of total income ({}), surpassing the 20% target benchmark.|Qusannaa cimaa: galii keessaa {}% ({}) qusattaniittu; galma 20% caaleera.|ጠንካራ ቁጠባ፦ ከገቢ {}% ({}) ቆጥበዋል፤ ከ20% ግብ በልጧል።
+Positive cash surplus: Your household saved {} ({}% savings rate). Reducing top discretionary categories can lift this toward 20%.|Hafaa gaarii: {} ({}%) qusattaniittu. Baasii dirqama hin taane hir'isuun 20% ga'uu dandeessu.|ትርፍ አለ፦ {} ({}%) ቆጥበዋል። አስፈላጊ ያልሆኑ ወጪዎችን በመቀነስ 20% መድረስ ይቻላል።
+Monthly deficit alert: Expenses exceeded income by {}. Review over-budget categories below to restore positive cash flow.|Akeekkachiisa: baasiin galii {}n caaleera. Ramaddiiwwan baajata darban ilaali.|ማስጠንቀቂያ፦ ወጪ ከገቢ በ{} በልጧል። ከበጀት ያለፉትን ምድቦች ይመልከቱ።
+Largest expenditure category: {} accounted for {}% of all spending ({}).|Ramaddii baasii guddaa: {} — {}% ({}).|ትልቁ የወጪ ምድብ፦ {} — {}% ({})።
+Budget variance notice: {} category exceeded its cap ({}).|Ramaddiin {} daangaa darbeera ({}).|{} ምድብ ገደቡን አልፏል ({})።
+Budget variance notice: {} categories exceeded their cap ({}).|Ramaddiiwwan {} daangaa darbaniiru ({}).|{} ምድቦች ገደባቸውን አልፈዋል ({})።
+100% budget adherence: Every household expense category remained within its planned monthly cap.|Baajanni 100% eegameera: ramaddiin hundi daangaa keessa.|100% በጀት ተከብሯል፦ ሁሉም ምድቦች በገደብ ውስጥ ናቸው።
+Month-over-month spending decreased by {} ({}%) compared to {}.|Baasiin {2} irraa {0} ({1}%) hir'ateera.|ወጪ ከ{2} ጋር ሲነጻጸር በ{0} ({1}%) ቀንሷል።
+Month-over-month spending increased by {} ({}%) compared to {}.|Baasiin {2} irraa {0} ({1}%) dabaleera.|ወጪ ከ{2} ጋር ሲነጻጸር በ{0} ({1}%) ጨምሯል።
+Exported CSV for {}|CSV {} baafameera|የ{} CSV ወጥቷል
+100% Offline Ready|Interneetii malee hojjeta|ያለ ኢንተርኔት ይሰራል
+100% Offline Mode|Haala interneetii malee|ከመስመር ውጭ ሁነታ
+Local-First Storage|Kuusaa meeshaa irraa|በመሣሪያው ማከማቻ
+Zero internet required. Data stays securely in your browser.|Interneetiin hin barbaachisu. Daataan biraawzara keessan keessa tura.|ኢንተርኔት አያስፈልግም። መረጃው በአሳሽዎ ውስጥ ይቆያል።
+Backup|Kuusaa olkaa'i|ምትኬ
+Restore|Deebisi|መልስ
+Download Offline Backup|Kuusaa buufadhu|ምትኬ አውርድ
+Restore Offline Backup|Kuusaa deebisi|ምትኬ መልስ
+Reset / Clear Data|Daataa haqi|መረጃ አጽዳ
+Reset All Data|Daataa hunda haqi|ሁሉንም መረጃ አጽዳ
+Previous Month|Ji'a darbe|ያለፈው ወር
+Next Month|Ji'a itti aanu|ቀጣይ ወር
+Select Month|Ji'a filadhu|ወር ይምረጡ
+Open Navigation|Baafata bani|ማውጫ ክፈት
+Close Menu|Baafata cufi|ማውጫ ዝጋ
+Close|Cufi|ዝጋ
+Language|Afaan|ቋንቋ
+Confirm Action|Gocha mirkaneessi|እርምጃ ያረጋግጡ
+Are you sure?|Mirkaneeffatteettaa?|እርግጠኛ ነዎት?
+Reset All Financial Records?|Galmee hunda haquu?|ሁሉም መዝገብ ይጽዳ?
+This will permanently clear all income, expenses, budgets, and savings goals in local storage.|Galii, baasii, baajata fi galma hunda dhaabbataan haqa.|ገቢ፣ ወጪ፣ በጀት እና ግቦች በሙሉ በቋሚነት ይሰረዛሉ።
+All data cleared.|Daataan hundi haqameera.|ሁሉም መረጃ ጸድቷል።
+Offline JSON backup downloaded!|Kuusaan JSON buufameera!|JSON ምትኬ ወርዷል!
+Offline backup restored successfully!|Kuusaan deebi'eera!|ምትኬው ተመልሷል!
+Failed to restore JSON backup: invalid file format.|Kuusaa deebisuun hin danda'amne: faayiliin sirrii miti.|ምትኬ መመለስ አልተቻለም፦ የተሳሳተ ፋይል።
+Unable to save to browser storage.|Biraawzara irratti olkaa'uun hin danda'amne.|በአሳሹ ማስቀመጥ አልተቻለም።
+e.g., Weekly Supermarket, Electric Bill|fkn: Asbeezaa, kaffaltii ibsaa|ለምሳሌ፦ አስቤዛ፣ የመብራት ክፍያ
+Expense Category|Ramaddii baasii|የወጪ ምድብ
+e.g., Receipt #104, monthly bill|fkn: Nagahee #104|ለምሳሌ፦ ደረሰኝ #104
+Showing {} of {} classified expenses|Baasii {1} keessaa {0} agarsiisaa jira|ከ{1} ወጪ {0} እየታየ ነው
+Search description, payment method, or notes...|Ibsa, mala kaffaltii ykn yaadannoo barbaadi...|መግለጫ፣ የክፍያ ዘዴ ወይም ማስታወሻ ይፈልጉ...
+Payment|Kaffaltii|ክፍያ
+No matching expenses found|Baasiin hin argamne|ምንም ወጪ አልተገኘም
+Log a new household expense on the left or clear your active filter.|Baasii haaraa galmeessi ykn calaltuu haqi.|አዲስ ወጪ ይመዝግቡ ወይም ማጣሪያውን ያጽዱ።
+Record Expense|Baasii galmeessi|ወጪ መዝግብ
+Search source, member, or notes...|Madda, miseensa ykn yaadannoo barbaadi...|ምንጭ፣ አባል ወይም ማስታወሻ ይፈልጉ...
+e.g., Alex, Joint|fkn: Alex|ለምሳሌ፦ Alex
+e.g., Monthly Salary, Consulting|fkn: Mindaa ji'aa|ለምሳሌ፦ ወርሃዊ ደመወዝ
+e.g., Direct deposit, after-tax|fkn: Gibira booda|ለምሳሌ፦ ከግብር በኋላ
+e.g., Emergency Fund, Home Down Payment|fkn: Kuusaa hatattamaa|ለምሳሌ፦ የአደጋ ጊዜ ቁጠባ
+e.g., Monthly Reserve Transfer|fkn: Kuusaa ji'aa|ለምሳሌ፦ ወርሃዊ ተቀማጭ
+Flexible|Jijjiiramaa|ተለዋዋጭ
+Savings|Qusannaa|ቁጠባ
+  </script>
+
+  <script>
+    /* ==========================================================================
+       1. CONSTANTS, CATEGORIES, COLORS & INLINE SVG ICONS
+       ========================================================================== */
+    const STORAGE_KEY = 'smartledger_v3';
+    // Removes records (including samples) saved by earlier versions.
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith('hearthledger_')).forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+
+    const INCOME_CATEGORIES = [
+      'Salary',
+      'Freelance',
+      'Business',
+      'Investments',
+      'Rental Income',
+      'Cash on Hand',
+      'Sales of Fixed Asset',
+      'Money Borrowed',
+      'Bank Interest',
+      'Other'
+    ];
+
+    const EXPENSE_CATEGORIES = [
+      'Housing',
+      'Utilities',
+      'Groceries',
+      'Transportation',
+      'Healthcare',
+      'Education',
+      'Entertainment',
+      'Dining Out',
+      'Gov’t Tax',
+      'Labor Fee',
+      'Loan Return',
+      'Rental Fee',
+      'Other'
+    ];
+
+    const PAYMENT_METHODS = [
+      'Bank Transfer',
+      'Debit Card',
+      'Credit Card',
+      'Cash',
+      'Mobile Wallet'
+    ];
+
+    const CATEGORY_COLORS = {
+      Housing: '#4f46e5',
+      Utilities: '#0284c7',
+      Groceries: '#059669',
+      Transportation: '#d97706',
+      Healthcare: '#e11d48',
+      Education: '#7c3aed',
+      Entertainment: '#db2777',
+      'Dining Out': '#ea580c',
+      'Gov’t Tax': '#0f766e',
+      'Labor Fee': '#a16207',
+      'Loan Return': '#9333ea',
+      'Rental Fee': '#65a30d',
+      Other: '#64748b'
+    };
+
+    const ICONS = {
+      dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+      income: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="8 12 12 16 16 12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>',
+      expenses: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="13" y2="15"/></svg>',
+      budgets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
+      savings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><circle cx="16" cy="11" r="1"/></svg>',
+      charts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+      reports: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+      trendUp: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+      trendDown: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>',
+      wallet: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>',
+      percent: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
+      plus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>',
+      edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+      trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
+      search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+      print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+      download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+      upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+      alert: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    };
+
+    const NAV_ITEMS = [
+      { id: 'admin', label: 'Admin Page', icon: 'dashboard', subtitle: 'Create users and change passwords.' },
+      { id: 'dashboard', label: 'Dashboard Overview', icon: 'dashboard', subtitle: 'Monthly cash flow summary, budget health, and key household trends.' },
+      { id: 'income', label: 'Income Registration', icon: 'income', subtitle: 'Register and filter all household income sources and earners.' },
+      { id: 'expenses', label: 'Expense Classification', icon: 'expenses', subtitle: 'Log, categorize, and filter household expenditures and payment methods.' },
+      { id: 'budgets', label: 'Monthly Budgets', icon: 'budgets', subtitle: 'Set monthly budget caps per category and monitor real-time adherence.' },
+      { id: 'savings', label: 'Savings Tracking', icon: 'savings', subtitle: 'Create household savings goals and track monthly deposits.' },
+      { id: 'charts', label: 'Financial Charts', icon: 'charts', subtitle: 'Interactive offline canvas analytics for spending, budgets, and trends.' },
+      { id: 'reports', label: 'Monthly Reports', icon: 'reports', subtitle: 'Executive financial statement, CSV export, and JSON backup.' }
+    ];
+
+    /* ==========================================================================
+       2. APPLICATION STATE & INTERACTIVE HIT TARGETS FOR CANVAS CHARTS
+       ========================================================================== */
+    let state = {
+      activeTab: 'dashboard',
+      selectedMonth: getCurrentYearMonth(),
+      incomes: [],
+      expenses: [],
+      budgets: {},
+      defaultBudgets: {},
+      savingsGoals: [],
+      savingsContributions: [],
+      editingIncomeId: null,
+      editingExpenseId: null,
+      incomeFilterCategory: 'ALL',
+      incomeSearchQuery: '',
+      expenseFilterCategory: 'ALL',
+      expenseSearchQuery: ''
+    };
+
+    /* ===== LANGUAGES, LOGIN & ADMIN ===== */
+    const ADMIN = 'Kassaye Tilahun Zeleke';
+    const ADMINHASH = '1bgk8bpw5ldxt';
+    let users = {};
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith('hearthledger_')).forEach(k => localStorage.removeItem(k));
+      users = JSON.parse(localStorage.getItem('sl_users')) || {};
+    } catch (e) {}
+    const saveUsers = () => { try { localStorage.setItem('sl_users', JSON.stringify(users)); } catch (e) {} };
+    const EMAIL = /^[^\s@"<>]+@[^\s@"<>]+\.[^\s@"<>]+$/;
+    const validName = n => EMAIL.test(n) || /^[\p{L}'’.-]+( [\p{L}'’.-]+){2}$/u.test(n);
+    const strong = p => p.length >= 6 && [/\p{Lu}/u, /\p{Ll}/u, /\d/, /[^\p{L}\d\s]/u].every(r => r.test(p));
+    const findUser = n => Object.keys(users).find(k => k.toLowerCase() === n.toLowerCase());
+    const sign = (name, h) => hash(`SL|${name}|${h}`);
+    let lang = 'en', session = null, account = 'admin', role = 'user';
+    try { lang = localStorage.getItem('hl_lang') || 'en'; } catch (e) {}
+    const FRESH = JSON.stringify(state);
+    const storeKey = () => `${STORAGE_KEY}_${account}`;
+    const MONTHS = {
+      en: 'January February March April May June July August September October November December'.split(' '),
+      om: 'Amajjii Guraandhala Bitootessa Eebila Caamsaa Waxabajjii Adooleessa Hagayya Fulbaana Onkololeessa Sadaasa Muddee'.split(' '),
+      am: 'ጃንዩወሪ ፌብሩወሪ ማርች ኤፕሪል ሜይ ጁን ጁላይ ኦገስት ሴፕቴምበር ኦክቶበር ኖቬምበር ዲሴምበር'.split(' ')
+    };
+
+    // Each row: English|Afaan Oromoo|Amharic. {} marks a changing value.
+    const DICT = {};
+    const PATTERNS = [];
+    document.getElementById('dict').textContent.trim().split('\n').forEach(row => {
+      const [en, om, am] = row.split('|');
+      DICT[en] = { om, am };
+      if (en.includes('{}')) {
+        const esc = en.split('{}').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        PATTERNS.push({ en, re: new RegExp(`^${esc.join('(.+?)')}$`) });
+      }
+    });
+    PATTERNS.sort((a, b) => b.en.length - a.en.length);
+
+    function t(text) {
+      if (lang === 'en') return text;
+      const key = text.replace(/\s+/g, ' ').trim();
+      if (DICT[key]) return text.replace(text.trim(), () => DICT[key][lang]);
+      for (const p of PATTERNS) {
+        const m = key.match(p.re);
+        if (!m) continue;
+        let i = 1;
+        return DICT[p.en][lang].replace(/\{(\d?)\}/g, (x, n) => m[n ? Number(n) + 1 : i++].split(', ').map(t).join(', '));
+      }
+      return text;
+    }
+
+    // Translates whatever appears on screen, remembering the English original.
+    function translate(node) {
+      if (node.nodeType === 3) {
+        if (node.parentElement && node.parentElement.closest('script,style,[data-raw]')) return;
+        if (node.nodeValue !== node._out) node._en = node.nodeValue;
+        node._out = t(node._en);
+        if (node.nodeValue !== node._out) node.nodeValue = node._out;
+      } else if (node.nodeType === 1) {
+        ['placeholder', 'title', 'aria-label'].forEach(a => {
+          const v = node.getAttribute(a);
+          if (v === null) return;
+          node._a = node._a || {};
+          if (!node._a[a] || node._a[a].out !== v) node._a[a] = { en: v };
+          node._a[a].out = t(node._a[a].en);
+          if (v !== node._a[a].out) node.setAttribute(a, node._a[a].out);
+        });
+        node.childNodes.forEach(translate);
+      }
+    }
+
+    function setLang(value) {
+      lang = value;
+      try { localStorage.setItem('hl_lang', lang); } catch (e) {}
+      document.documentElement.lang = lang;
+      document.querySelectorAll('.lang-select').forEach(s => { s.value = lang; });
+      translate(document.body);
+      if (session) renderApp();
+    }
+
+    // Passwords are kept as hashes so they are not readable at a glance.
+    function hash(str) {
+      let a = 0xdeadbeef, b = 0x41c6ce57;
+      for (const ch of str) {
+        a = Math.imul(a ^ ch.charCodeAt(0), 2654435761);
+        b = Math.imul(b ^ ch.charCodeAt(0), 1597334677);
+      }
+      return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+    }
+
+    function setRole(r) {
+      role = r;
+      document.getElementById('user-only').hidden = r === 'admin';
+      ['user', 'admin'].forEach(x => { document.getElementById('role-' + x).className = `btn ${x === r ? 'btn-primary' : 'btn-secondary'}`; });
+    }
+
+    function login(e) {
+      e.preventDefault();
+      const typed = document.getElementById('login-name').value.trim().toLowerCase();
+      const pass = hash(document.getElementById('login-pass').value);
+      const code = document.getElementById('login-code').value.trim();
+      if (role === 'user' && code) {
+        let data = [];
+        try { data = JSON.parse(decodeURIComponent(escape(atob(code)))); } catch (err) {}
+        const [u, h, check] = data;
+        if (!u || !validName(u) || check !== sign(u, h)) return showToast('Invalid access code.', 'error');
+        if (!usedCodes().includes(check)) {
+          users[u] = h;
+          saveUsers();
+        }
+      }
+      const ok = role === 'admin'
+        ? typed === ADMIN.toLowerCase() && pass === ADMINHASH
+        : users[findUser(typed)] === pass;
+      if (!ok) return showToast('Wrong username or password.', 'error');
+      const name = role === 'admin' ? ADMIN : findUser(typed);
+      try { sessionStorage.setItem('hl_session', name); } catch (err) {}
+      document.getElementById('login-pass').value = '';
+      startSession(name);
+    }
+
+    function openAccount(name) {
+      const month = state.selectedMonth;
+      account = name;
+      state = JSON.parse(FRESH);
+      loadState();
+      state.selectedMonth = month;
+      syncMonthPickers();
+    }
+
+    function startSession(name) {
+      session = name;
+      if (name === ADMIN) {
+        openAccount('admin');
+        state.activeTab = 'admin';
+      } else {
+        openAccount(name);
+      }
+      document.body.classList.add('signed-in');
+      renderApp();
+    }
+
+    function logout() {
+      try { sessionStorage.removeItem('hl_session'); } catch (e) {}
+      location.reload();
+    }
+
+    function viewUser(name) {
+      openAccount(name);
+      setActiveTab('dashboard');
+    }
+
+    function renderAdminView() {
+      const rows = Object.keys(users).map((u, i) => `<tr><td class="font-bold" data-raw>${u}</td>
+        <td><input id="pw-${i}" class="form-control" placeholder="New password" style="min-width:130px"></td>
+        <td class="nowrap"><button class="btn btn-soft-brand btn-sm" onclick="saveUser(Object.keys(users)[${i}])">Change password</button>
+        <button class="btn btn-secondary btn-sm" onclick="viewUser(Object.keys(users)[${i}])">Open records</button>
+        <button class="btn btn-secondary btn-sm" onclick="removeUser(Object.keys(users)[${i}])">Delete</button></td></tr>`).join('');
+      return `<div class="card stack-md"><h3 class="card-title">Create user (after payment)</h3>
+        <form class="stack-md" onsubmit="createUser(event)">
+          <input id="new-name" class="form-control" placeholder="First, middle and last name, or email" required>
+          <input id="new-pass" class="form-control" placeholder="Password" required title="${PASS_RULE}">
+          <button class="btn btn-emerald">Create user</button>
+        </form>
+        <label class="form-label" id="code-box" hidden>Access code (send it to the user on WhatsApp)<textarea id="code-out" class="form-control" rows="3" readonly data-raw onclick="this.select()"></textarea></label>
+        <div class="table-wrap"><table><thead><tr><th>Username</th><th>Password</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    }
+
+    const PASS_RULE = 'Password needs uppercase, lowercase, number and special character (at least 6).';
+
+    function requestAccount(e) {
+      const value = document.getElementById('contact').value.trim();
+      if (!EMAIL.test(value) && !/^\+?\d[\d ]{8,14}$/.test(value)) {
+        e.preventDefault();
+        return showToast('Enter a valid phone number or email address.', 'error');
+      }
+      e.currentTarget.href = 'https://wa.me/251913684392?text=' + encodeURIComponent(`SMART LEDGER: please send me the ${document.getElementById('pay-method').value} account. My phone/email: ${value}`);
+    }
+
+    function usedCodes() {
+      try { return JSON.parse(localStorage.getItem('sl_used_codes')) || []; } catch (e) { return []; }
+    }
+
+    function togglePassModal(open) {
+      document.getElementById('pass-form').reset();
+      document.getElementById('pass-modal').classList.toggle('open', open);
+    }
+
+    function changeOwnPassword(e) {
+      e.preventDefault();
+      const [old, next, again] = ['own-old', 'own-new', 'own-again'].map(id => document.getElementById(id).value);
+      if (!session || session === ADMIN) return;
+      if (hash(old) !== users[session]) return showToast('Current password is wrong.', 'error');
+      if (!strong(next)) return showToast(PASS_RULE, 'error');
+      if (next !== again) return showToast('New passwords do not match.', 'error');
+      try { localStorage.setItem('sl_used_codes', JSON.stringify([...usedCodes(), sign(session, users[session])])); } catch (err) {}
+      users[session] = hash(next);
+      saveUsers();
+      togglePassModal(false);
+      showToast('Password changed.', 'success');
+    }
+
+    function saveUser(name, pass = document.getElementById('pw-' + Object.keys(users).indexOf(name)).value) {
+      if (!strong(pass)) return showToast(PASS_RULE, 'error');
+      users[name] = hash(pass);
+      saveUsers();
+      renderApp();
+      document.getElementById('code-box').hidden = false;
+      document.getElementById('code-out').value = btoa(unescape(encodeURIComponent(JSON.stringify([name, users[name], sign(name, users[name])]))));
+      showToast('Saved. Send the access code to the user.', 'success');
+    }
+
+    function createUser(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-name').value.trim().replace(/\s+/g, ' ');
+      if (!validName(name)) return showToast('Enter first, middle and last name, or an email address.', 'error');
+      if (findUser(name)) return showToast('That username is taken.', 'error');
+      saveUser(name, document.getElementById('new-pass').value);
+    }
+
+    function removeUser(name) {
+      showConfirmModal('Delete user?', 'This removes the account and its records on this device.', () => {
+        delete users[name];
+        saveUsers();
+        try { localStorage.removeItem(`${STORAGE_KEY}_${name}`); } catch (e) {}
+        openAccount('admin');
+        renderApp();
+      });
+    }
+
+    function initAuth() {
+      new MutationObserver(list => list.forEach(m => {
+        if (m.type === 'characterData') translate(m.target);
+        else m.addedNodes.forEach(translate);
+      })).observe(document.body, { childList: true, subtree: true, characterData: true });
+      setLang(lang);
+      let saved = null;
+      try { saved = sessionStorage.getItem('hl_session'); } catch (e) {}
+      if (saved === ADMIN || Object.keys(users).includes(saved)) startSession(saved);
+    }
+
+    // Stores interactive hover regions for rendered canvases
+    let canvasHitRegions = {};
+
+    /* ==========================================================================
+       3. DATE, FORMATTING & SECURITY UTILITIES
+       ========================================================================== */
+    function getCurrentYearMonth() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function shiftYearMonth(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthLabel(ym) {
+      if (!ym) return '';
+      const [y, m] = ym.split('-').map(Number);
+      return `${MONTHS[lang][m - 1]} ${y}`;
+    }
+
+    function formatShortMonth(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const name = MONTHS[lang][m - 1];
+      return `${lang === 'am' ? name : name.slice(0, 3)} ${String(y).slice(2)}`;
+    }
+
+    function formatCurrency(val) {
+      const n = Number(val) || 0;
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(n);
+    }
+
+    function formatCompactCurrency(val) {
+      const n = Number(val) || 0;
+      if (Math.abs(n) >= 1000) {
+        return '$' + (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+      }
+      return '$' + Math.round(n);
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /* ==========================================================================
+       4. CUSTOM TOAST & CONFIRMATION MODAL (NO alert() OR confirm())
+       ========================================================================== */
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function showConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-icon').innerHTML = ICONS.alert;
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+      const okBtn = document.getElementById('confirm-ok-btn');
+
+      const close = () => {
+        modal.classList.remove('open');
+        cancelBtn.onclick = null;
+        okBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = close;
+      okBtn.onclick = () => {
+        close();
+        onConfirm();
+      };
+
+      modal.classList.add('open');
+    }
+
+    /* ==========================================================================
+       5. SAMPLE DATA & LOCALSTORAGE PERSISTENCE + OFFLINE JSON BACKUP/RESTORE
+       ========================================================================== */
+    function pickData() {
+      const { selectedMonth, incomes, expenses, budgets, defaultBudgets, savingsGoals, savingsContributions } = state;
+      return { selectedMonth, incomes, expenses, budgets, defaultBudgets, savingsGoals, savingsContributions };
+    }
+
+    async function downloadFile(name, content, type) {
+      const downloads = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+      if (downloads) return downloads.save({ filename: name, data: content });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function saveState() {
+      try {
+        const payload = pickData();
+        localStorage.setItem(storeKey(), JSON.stringify(payload));
+      } catch (err) {
+        console.error(err);
+        showToast('Unable to save to browser storage.', 'error');
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(storeKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.selectedMonth = parsed.selectedMonth || getCurrentYearMonth();
+          state.incomes = Array.isArray(parsed.incomes) ? parsed.incomes : [];
+          state.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+          state.budgets = parsed.budgets || {};
+          state.defaultBudgets = parsed.defaultBudgets || state.defaultBudgets;
+          state.savingsGoals = Array.isArray(parsed.savingsGoals) ? parsed.savingsGoals : [];
+          state.savingsContributions = Array.isArray(parsed.savingsContributions) ? parsed.savingsContributions : [];
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+
+    function promptClearAllData() {
+      showConfirmModal(
+        'Reset All Financial Records?',
+        'This will permanently clear all income, expenses, budgets, and savings goals in local storage.',
+        () => {
+          state.incomes = [];
+          state.expenses = [];
+          state.budgets = {};
+          state.savingsGoals = [];
+          state.savingsContributions = [];
+          state.editingIncomeId = null;
+          state.editingExpenseId = null;
+          saveState();
+          renderApp();
+          showToast('All data cleared.', 'info');
+        }
+      );
+    }
+
+    // Offline JSON Backup & Restore
+    function exportJSONBackup() {
+      const backup = {
+        app: 'SMART LEDGER Offline',
+        exportedAt: new Date().toISOString(),
+        data: pickData()
+      };
+      downloadFile(`SMART_LEDGER_${account}_${state.selectedMonth}.json`, JSON.stringify(backup, null, 2), 'application/json').then(() => showToast('Offline JSON backup downloaded!', 'success')).catch(() => showToast('The file was not saved.', 'warning'));
+    }
+
+    function triggerJSONImport() {
+      const input = document.getElementById('json-import-input');
+      input.value = '';
+      input.click();
+    }
+
+    function handleJSONFileSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          const payload = parsed.data || parsed;
+          if (!Array.isArray(payload.incomes) || !Array.isArray(payload.expenses)) {
+            throw new Error('Invalid SMART LEDGER backup structure');
+          }
+          state.selectedMonth = payload.selectedMonth || getCurrentYearMonth();
+          state.incomes = payload.incomes;
+          state.expenses = payload.expenses;
+          state.budgets = payload.budgets || {};
+          state.defaultBudgets = payload.defaultBudgets || state.defaultBudgets;
+          state.savingsGoals = Array.isArray(payload.savingsGoals) ? payload.savingsGoals : [];
+          state.savingsContributions = Array.isArray(payload.savingsContributions) ? payload.savingsContributions : [];
+          syncMonthPickers();
+          saveState();
+          renderApp();
+          showToast('Offline backup restored successfully!', 'success');
+        } catch (err) {
+          showToast('Failed to restore JSON backup: invalid file format.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* ==========================================================================
+       6. DATA SELECTORS & FINANCIAL CALCULATIONS
+       ========================================================================== */
+    function getMonthIncomes(ym = state.selectedMonth) {
+      return state.incomes
+        .filter(i => i.date && i.date.startsWith(ym))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function getMonthExpenses(ym = state.selectedMonth) {
+      return state.expenses
+        .filter(e => e.date && e.date.startsWith(ym))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function getMonthContributions(ym = state.selectedMonth) {
+      return state.savingsContributions
+        .filter(c => c.date && c.date.startsWith(ym))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function getMonthBudgets(ym = state.selectedMonth) {
+      if (!state.budgets[ym]) {
+        state.budgets[ym] = { ...state.defaultBudgets };
+      }
+      return state.budgets[ym];
+    }
+
+    function getMonthlySummary(ym = state.selectedMonth) {
+      const incomes = getMonthIncomes(ym);
+      const expenses = getMonthExpenses(ym);
+      const contributions = getMonthContributions(ym);
+      const budgets = getMonthBudgets(ym);
+
+      const totalIncome = incomes.reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const netSavings = totalIncome - totalExpenses;
+      const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
+      const allocatedSavings = contributions.reduce((s, c) => s + Number(c.amount || 0), 0);
+
+      const expenseByCategory = {};
+      EXPENSE_CATEGORIES.forEach(c => { expenseByCategory[c] = 0; });
+      expenses.forEach(e => {
+        const cat = EXPENSE_CATEGORIES.includes(e.category) ? e.category : 'Other';
+        expenseByCategory[cat] += Number(e.amount || 0);
+      });
+
+      const incomeByCategory = {};
+      INCOME_CATEGORIES.forEach(c => { incomeByCategory[c] = 0; });
+      incomes.forEach(i => {
+        const cat = INCOME_CATEGORIES.includes(i.category) ? i.category : 'Other';
+        incomeByCategory[cat] += Number(i.amount || 0);
+      });
+
+      const totalBudget = EXPENSE_CATEGORIES.reduce((s, c) => s + Number(budgets[c] || 0), 0);
+
+      return {
+        ym,
+        incomes,
+        expenses,
+        contributions,
+        budgets,
+        totalIncome,
+        totalExpenses,
+        netSavings,
+        savingsRate,
+        allocatedSavings,
+        expenseByCategory,
+        incomeByCategory,
+        totalBudget
+      };
+    }
+
+    function getRecentMonthsList(count = 6) {
+      const list = [];
+      for (let i = count - 1; i >= 0; i--) {
+        list.push(shiftYearMonth(state.selectedMonth, -i));
+      }
+      return list;
+    }
+
+    /* ==========================================================================
+       7. CUSTOM HIGH-DPI HTML5 CANVAS CHARTING ENGINE (ZERO EXTERNAL LIBRARIES)
+       ========================================================================== */
+    function setupHighDPICanvas(canvas) {
+      const parent = canvas.parentElement;
+      const rect = parent.getBoundingClientRect();
+      const width = Math.max(260, rect.width);
+      const height = Math.max(220, rect.height);
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      return { ctx, width, height };
+    }
+
+    function attachCanvasTooltip(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const tooltip = document.getElementById('chart-tooltip');
+
+      canvas.onmousemove = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const regions = canvasHitRegions[canvasId] || [];
+
+        let hit = null;
+        for (let i = regions.length - 1; i >= 0; i--) {
+          const r = regions[i];
+          if (r.type === 'rect') {
+            if (mx >= r.x && mx <= r.x + r.w && my >= r.y && my <= r.y + r.h) {
+              hit = r;
+              break;
+            }
+          } else if (r.type === 'arc') {
+            const dx = mx - r.cx;
+            const dy = my - r.cy;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist >= r.innerR && dist <= r.outerR) {
+              let ang = Math.atan2(dy, dx);
+              if (ang < -Math.PI / 2) ang += Math.PI * 2;
+              if (ang >= r.startAngle && ang <= r.endAngle) {
+                hit = r;
+                break;
+              }
+            }
+          } else if (r.type === 'circle') {
+            const dx = mx - r.cx;
+            const dy = my - r.cy;
+            if (Math.sqrt(dx * dx + dy * dy) <= r.r) {
+              hit = r;
+              break;
+            }
+          }
+        }
+
+        if (hit) {
+          canvas.style.cursor = 'pointer';
+          tooltip.innerHTML = hit.html;
+          tooltip.style.display = 'block';
+          const left = Math.min(window.innerWidth - 250, e.clientX + 14);
+          const top = Math.max(10, e.clientY - 38);
+          tooltip.style.left = left + 'px';
+          tooltip.style.top = top + 'px';
+        } else {
+          canvas.style.cursor = 'default';
+          tooltip.style.display = 'none';
+        }
+      };
+
+      canvas.onmouseleave = () => {
+        tooltip.style.display = 'none';
+      };
+    }
+
+    // CHART TYPE A: Doughnut Chart (Expense Breakdown)
+    function drawDoughnutChart(canvasId, items) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const { ctx, width, height } = setupHighDPICanvas(canvas);
+      canvasHitRegions[canvasId] = [];
+
+      const total = items.reduce((s, it) => s + it.value, 0);
+      if (total <= 0) return;
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const outerR = Math.min(width, height) * 0.42;
+      const innerR = outerR * 0.62;
+
+      let startAngle = -Math.PI / 2;
+
+      items.forEach(item => {
+        const sliceAngle = (item.value / total) * Math.PI * 2;
+        const endAngle = startAngle + sliceAngle;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR, startAngle, endAngle);
+        ctx.arc(cx, cy, innerR, endAngle, startAngle, true);
+        ctx.closePath();
+        ctx.fillStyle = item.color;
+        ctx.fill();
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        const pct = ((item.value / total) * 100).toFixed(1);
+        canvasHitRegions[canvasId].push({
+          type: 'arc',
+          cx,
+          cy,
+          innerR,
+          outerR,
+          startAngle,
+          endAngle,
+          html: `<strong>${escapeHtml(item.label)}</strong><br/>${formatCurrency(item.value)} (${pct}%)`
+        });
+
+        startAngle = endAngle;
+      });
+
+      // Center Total Label
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t('TOTAL SPENT'), cx, cy - 10);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillText(formatCompactCurrency(total), cx, cy + 10);
+
+      attachCanvasTooltip(canvasId);
+    }
+
+    // CHART TYPE B: Multi-Series Trend Chart (6-Month Income vs Expenses Bars + Net Savings Line)
+    function drawCashFlowTrendChart(canvasId, monthsData) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const { ctx, width, height } = setupHighDPICanvas(canvas);
+      canvasHitRegions[canvasId] = [];
+
+      const padLeft = 54;
+      const padRight = 18;
+      const padTop = 20;
+      const padBottom = 34;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const allVals = [0];
+      monthsData.forEach(d => {
+        allVals.push(d.income, d.expenses, d.savings);
+      });
+      let maxVal = Math.max(...allVals, 100);
+      let minVal = Math.min(...allVals, 0);
+      const range = (maxVal - minVal) || 100;
+      maxVal += range * 0.1;
+      if (minVal < 0) minVal -= range * 0.08;
+
+      const valToY = (v) => padTop + plotH - ((v - minVal) / (maxVal - minVal)) * plotH;
+      const zeroY = valToY(0);
+
+      // Horizontal Gridlines & Y-Axis Labels
+      const steps = 4;
+      ctx.font = '500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= steps; i++) {
+        const v = minVal + ((maxVal - minVal) / steps) * i;
+        const y = valToY(v);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(formatCompactCurrency(v), padLeft - 8, y);
+      }
+
+      const groupW = plotW / monthsData.length;
+      const barW = Math.min(22, groupW * 0.28);
+      const linePoints = [];
+
+      monthsData.forEach((d, idx) => {
+        const centerX = padLeft + groupW * idx + groupW / 2;
+
+        // Income Bar
+        const incY = valToY(d.income);
+        const incH = Math.max(2, zeroY - incY);
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.roundRect(centerX - barW - 2, incY, barW, incH, [4, 4, 0, 0]);
+        ctx.fill();
+
+        canvasHitRegions[canvasId].push({
+          type: 'rect',
+          x: centerX - barW - 2,
+          y: incY,
+          w: barW,
+          h: incH,
+          html: `<strong>${escapeHtml(d.label)} — Income</strong><br/>${formatCurrency(d.income)}`
+        });
+
+        // Expense Bar
+        const expY = valToY(d.expenses);
+        const expH = Math.max(2, zeroY - expY);
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.roundRect(centerX + 2, expY, barW, expH, [4, 4, 0, 0]);
+        ctx.fill();
+
+        canvasHitRegions[canvasId].push({
+          type: 'rect',
+          x: centerX + 2,
+          y: expY,
+          w: barW,
+          h: expH,
+          html: `<strong>${escapeHtml(d.label)} — Expenses</strong><br/>${formatCurrency(d.expenses)}`
+        });
+
+        // X-Axis Label
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(d.shortLabel, centerX, height - padBottom + 10);
+
+        linePoints.push({ x: centerX, y: valToY(d.savings), data: d });
+      });
+
+      // Net Savings Line
+      if (linePoints.length > 1) {
+        ctx.beginPath();
+        linePoints.forEach((pt, i) => {
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.strokeStyle = '#4f46e5';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+
+      // Net Savings Points
+      linePoints.forEach(pt => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#4f46e5';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        canvasHitRegions[canvasId].push({
+          type: 'circle',
+          cx: pt.x,
+          cy: pt.y,
+          r: 8,
+          html: `<strong>${escapeHtml(pt.data.label)} — Net Savings</strong><br/>${formatCurrency(pt.data.savings)}`
+        });
+      });
+
+      attachCanvasTooltip(canvasId);
+    }
+
+    // CHART TYPE C: Grouped Bar Chart (Budget vs Actual per Category)
+    function drawBudgetComparisonChart(canvasId, rows) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const { ctx, width, height } = setupHighDPICanvas(canvas);
+      canvasHitRegions[canvasId] = [];
+
+      const padLeft = 54;
+      const padRight = 16;
+      const padTop = 20;
+      const padBottom = 46;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      let maxVal = 100;
+      rows.forEach(r => {
+        maxVal = Math.max(maxVal, r.budget, r.actual);
+      });
+      maxVal *= 1.12;
+
+      const valToY = (v) => padTop + plotH - (v / maxVal) * plotH;
+      const baseY = valToY(0);
+
+      // Gridlines
+      const steps = 4;
+      ctx.font = '500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= steps; i++) {
+        const v = (maxVal / steps) * i;
+        const y = valToY(v);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(formatCompactCurrency(v), padLeft - 8, y);
+      }
+
+      const groupW = plotW / rows.length;
+      const barW = Math.min(18, groupW * 0.34);
+
+      rows.forEach((r, idx) => {
+        const centerX = padLeft + groupW * idx + groupW / 2;
+
+        // Budget Bar
+        const bY = valToY(r.budget);
+        const bH = Math.max(2, baseY - bY);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.roundRect(centerX - barW - 1.5, bY, barW, bH, [3, 3, 0, 0]);
+        ctx.fill();
+
+        canvasHitRegions[canvasId].push({
+          type: 'rect',
+          x: centerX - barW - 1.5,
+          y: bY,
+          w: barW,
+          h: bH,
+          html: `<strong>${escapeHtml(r.category)} — Planned Budget</strong><br/>${formatCurrency(r.budget)}`
+        });
+
+        // Actual Bar
+        const aY = valToY(r.actual);
+        const aH = Math.max(2, baseY - aY);
+        const over = r.actual > r.budget;
+        ctx.fillStyle = over ? '#e11d48' : '#4f46e5';
+        ctx.beginPath();
+        ctx.roundRect(centerX + 1.5, aY, barW, aH, [3, 3, 0, 0]);
+        ctx.fill();
+
+        canvasHitRegions[canvasId].push({
+          type: 'rect',
+          x: centerX + 1.5,
+          y: aY,
+          w: barW,
+          h: aH,
+          html: `<strong>${escapeHtml(r.category)} — Actual Spent</strong><br/>${formatCurrency(r.actual)} ${over ? '(Over Budget)' : ''}`
+        });
+
+        // Abbreviated Category Label
+        ctx.save();
+        ctx.translate(centerX, height - padBottom + 10);
+        ctx.rotate(-0.35);
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        const shortCat = t(r.category).slice(0, 9);
+        ctx.fillText(shortCat, 4, 0);
+        ctx.restore();
+      });
+
+      attachCanvasTooltip(canvasId);
+    }
+
+    /* ==========================================================================
+       8. NAVIGATION & MONTH CONTROLS
+       ========================================================================== */
+    function setActiveTab(tabId) {
+      state.activeTab = tabId;
+      document.getElementById('mobile-drawer').classList.remove('open');
+      renderApp();
+    }
+
+    function setSelectedMonth(ym) {
+      if (!ym) return;
+      state.selectedMonth = ym;
+      syncMonthPickers();
+      saveState();
+      renderApp();
+    }
+
+    function syncMonthPickers() {
+      const d = document.getElementById('desktop-month-picker');
+      const m = document.getElementById('mobile-month-picker');
+      if (d) d.value = state.selectedMonth;
+      if (m) m.value = state.selectedMonth;
+    }
+
+    function renderNavigation() {
+      const html = NAV_ITEMS.filter(n => n.id !== 'admin' || session === ADMIN).map(item => {
+        const active = state.activeTab === item.id;
+        return `
+          <button class="nav-btn ${active ? 'active' : ''}" onclick="setActiveTab('${item.id}')">
+            ${ICONS[item.icon]}
+            <span>${item.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('desktop-nav-list').innerHTML = html;
+      document.getElementById('mobile-nav-list').innerHTML = html;
+
+      const meta = NAV_ITEMS.find(n => n.id === state.activeTab) || NAV_ITEMS[1];
+      document.getElementById('page-title').textContent = meta.label;
+      document.getElementById('page-subtitle').textContent = meta.subtitle;
+    }
+
+    /* ==========================================================================
+       9. VIEW 1: DASHBOARD OVERVIEW
+       ========================================================================== */
+    function renderDashboardView() {
+      const summary = getMonthlySummary(state.selectedMonth);
+      const isPositive = summary.netSavings >= 0;
+
+      const budgetWatchlist = EXPENSE_CATEGORIES.map(cat => {
+        const spent = summary.expenseByCategory[cat] || 0;
+        const limit = Number(summary.budgets[cat] || 0);
+        const pct = limit > 0 ? (spent / limit) * 100 : (spent > 0 ? 100 : 0);
+        return { cat, spent, limit, pct };
+      }).sort((a, b) => b.pct - a.pct).slice(0, 5);
+
+      const recentTx = [
+        ...summary.incomes.map(i => ({ date: i.date, title: i.title, sub: `${i.category} • ${i.member || 'Household'}`, amount: i.amount, type: 'income' })),
+        ...summary.expenses.map(e => ({ date: e.date, title: e.description, sub: `${e.category} • ${e.method || 'Expense'}`, amount: e.amount, type: 'expense' }))
+      ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+
+      const activeExpenseCats = EXPENSE_CATEGORIES.filter(c => summary.expenseByCategory[c] > 0);
+
+      return `
+        <div class="stack-lg">
+          <!-- 4 KPI Cards -->
+          <div class="kpi-grid">
+            <div class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Income</span>
+                <div class="kpi-icon" style="background: var(--emerald-50); color: var(--emerald-600);">${ICONS.trendUp}</div>
+              </div>
+              <div class="kpi-value">${formatCurrency(summary.totalIncome)}</div>
+              <div class="kpi-foot">
+                <span class="dot" style="background: var(--emerald-600);"></span>
+                ${summary.incomes.length} entries in ${formatMonthLabel(state.selectedMonth)}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Total Expenses</span>
+                <div class="kpi-icon" style="background: var(--rose-50); color: var(--rose-600);">${ICONS.trendDown}</div>
+              </div>
+              <div class="kpi-value">${formatCurrency(summary.totalExpenses)}</div>
+              <div class="kpi-foot">
+                <span class="dot" style="background: var(--rose-600);"></span>
+                ${summary.expenses.length} recorded expenses
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Net Savings</span>
+                <div class="kpi-icon" style="background: ${isPositive ? 'var(--brand-50)' : 'var(--amber-50)'}; color: ${isPositive ? 'var(--brand-600)' : 'var(--amber-600)'};">${ICONS.wallet}</div>
+              </div>
+              <div class="kpi-value ${isPositive ? 'text-brand' : 'text-rose'}">
+                ${isPositive ? '' : '-'}${formatCurrency(Math.abs(summary.netSavings))}
+              </div>
+              <div class="kpi-foot">
+                ${isPositive ? 'Positive monthly cash surplus' : 'Expenses exceeded monthly income'}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="kpi-top">
+                <span class="kpi-label">Savings Rate</span>
+                <div class="kpi-icon" style="background: var(--sky-50); color: var(--sky-600);">${ICONS.percent}</div>
+              </div>
+              <div class="kpi-value">${summary.savingsRate.toFixed(1)}%</div>
+              <div class="progress-track mt-2">
+                <div class="progress-fill" style="width: ${Math.max(0, Math.min(100, summary.savingsRate))}%; background: ${summary.savingsRate >= 20 ? 'var(--emerald-600)' : summary.savingsRate > 0 ? 'var(--brand-600)' : 'var(--rose-600)'};"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Banner -->
+          <div class="hero-banner no-print">
+            <div>
+              <h3>Household Command Center — ${formatMonthLabel(state.selectedMonth)}</h3>
+              <p>Register earnings, classify expenses, monitor budget caps, or review your monthly statement.</p>
+            </div>
+            <div class="banner-actions">
+              <button onclick="setActiveTab('income')" class="btn btn-white">${ICONS.plus} Add Income</button>
+              <button onclick="setActiveTab('expenses')" class="btn btn-glass">${ICONS.plus} Log Expense</button>
+              <button onclick="setActiveTab('reports')" class="btn btn-glass">Monthly Report</button>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">6-Month Cash Flow Trend</h3>
+                  <p class="card-subtitle">Income vs. Expenses bars & Net Savings trajectory</p>
+                </div>
+                <button onclick="setActiveTab('charts')" class="btn btn-soft-brand btn-sm">Full Analytics &rarr;</button>
+              </div>
+              <div class="chart-box">
+                <canvas id="dash-trend-canvas"></canvas>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="dot" style="background:#10b981;"></span> Income</span>
+                <span class="legend-item"><span class="dot" style="background:#f43f5e;"></span> Expenses</span>
+                <span class="legend-item"><span class="dot" style="background:#4f46e5;"></span> Net Savings</span>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Expense Breakdown</h3>
+                  <p class="card-subtitle">${formatMonthLabel(state.selectedMonth)}</p>
+                </div>
+                <button onclick="setActiveTab('expenses')" class="btn btn-soft-brand btn-sm">All Expenses &rarr;</button>
+              </div>
+              ${summary.totalExpenses > 0 ? `
+                <div class="chart-box">
+                  <canvas id="dash-doughnut-canvas"></canvas>
+                </div>
+                <div class="chart-legend">
+                  ${activeExpenseCats.map(c => `
+                    <span class="legend-item"><span class="dot" style="background:${CATEGORY_COLORS[c]};"></span> ${escapeHtml(c)}</span>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="empty-state">
+                  <h4>No expenses recorded</h4>
+                  <p>Log expenses for ${formatMonthLabel(state.selectedMonth)} to view category distribution.</p>
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- Budget Watchlist & Recent Activity -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Budget Watchlist</h3>
+                  <p class="card-subtitle">Categories closest to or exceeding monthly limits</p>
+                </div>
+                <button onclick="setActiveTab('budgets')" class="btn btn-soft-brand btn-sm">Manage Budgets &rarr;</button>
+              </div>
+              <div class="stack-md">
+                ${budgetWatchlist.map(b => {
+                  const fill = b.pct >= 100 ? 'var(--rose-600)' : b.pct >= 75 ? 'var(--amber-600)' : 'var(--emerald-600)';
+                  const badge = b.pct >= 100 ? 'badge-rose' : b.pct >= 75 ? 'badge-amber' : 'badge-emerald';
+                  return `
+                    <div>
+                      <div class="flex-between mb-2" style="font-size:0.84rem;">
+                        <span class="font-bold">${escapeHtml(b.cat)}</span>
+                        <div class="flex-center">
+                          <span class="text-muted">${formatCurrency(b.spent)} / ${formatCurrency(b.limit)}</span>
+                          <span class="badge ${badge}">${Math.round(b.pct)}%</span>
+                        </div>
+                      </div>
+                      <div class="progress-track">
+                        <div class="progress-fill" style="width:${Math.min(100, b.pct)}%; background:${fill};"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Recent Monthly Activity</h3>
+                  <p class="card-subtitle">Latest income and expense entries</p>
+                </div>
+                <span class="badge badge-slate">${formatMonthLabel(state.selectedMonth)}</span>
+              </div>
+              ${recentTx.length > 0 ? `
+                <div class="stack-md">
+                  ${recentTx.map(tx => `
+                    <div class="flex-between" style="padding-bottom:10px; border-bottom:1px solid var(--border-color);">
+                      <div style="min-width:0;">
+                        <div class="font-bold" style="font-size:0.88rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(tx.title)}</div>
+                        <div class="text-muted" style="font-size:0.76rem;">${escapeHtml(tx.sub)} &bull; ${tx.date}</div>
+                      </div>
+                      <span class="font-extrabold nowrap ${tx.type === 'income' ? 'text-emerald' : ''}">
+                        ${tx.type === 'income' ? '+' : '-'}${formatCurrency(tx.amount)}
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `
+                <div class="empty-state">
+                  <h4>No transactions yet</h4>
+                  <p>Start by adding income or expenses for ${formatMonthLabel(state.selectedMonth)}.</p>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getTrendData() {
+      return getRecentMonthsList(6).map(ym => {
+        const m = getMonthlySummary(ym);
+        return { ym, label: formatMonthLabel(ym), shortLabel: formatShortMonth(ym), income: m.totalIncome, expenses: m.totalExpenses, savings: m.netSavings };
+      });
+    }
+
+    function initDashboardCharts() {
+      drawCashFlowTrendChart('dash-trend-canvas', getTrendData());
+
+      const summary = getMonthlySummary(state.selectedMonth);
+      const items = EXPENSE_CATEGORIES
+        .filter(c => summary.expenseByCategory[c] > 0)
+        .map(c => ({ label: c, value: summary.expenseByCategory[c], color: CATEGORY_COLORS[c] }));
+      if (items.length > 0) {
+        drawDoughnutChart('dash-doughnut-canvas', items);
+      }
+    }
+
+    /* ==========================================================================
+       10. VIEW 2: INCOME REGISTRATION
+       ========================================================================== */
+    function renderIncomeView() {
+      const allMonthIncomes = getMonthIncomes(state.selectedMonth);
+      const filtered = allMonthIncomes.filter(i => {
+        const matchCat = state.incomeFilterCategory === 'ALL' || i.category === state.incomeFilterCategory;
+        const q = state.incomeSearchQuery.toLowerCase();
+        const matchQ = !q || i.title.toLowerCase().includes(q) || (i.member || '').toLowerCase().includes(q) || (i.notes || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      const filteredTotal = filtered.reduce((s, i) => s + Number(i.amount || 0), 0);
+
+      const editItem = state.editingIncomeId ? state.incomes.find(i => i.id === state.editingIncomeId) : null;
+      const defaultDate = editItem ? editItem.date : `${state.selectedMonth}-01`;
+
+      return `
+        <div class="split-layout">
+          <!-- Income Registration Form -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">${editItem ? 'Edit Income Entry' : 'Register New Income'}</h3>
+              ${editItem ? `<button type="button" class="btn btn-secondary btn-sm" onclick="cancelEditIncome()">Cancel</button>` : ''}
+            </div>
+            <form onsubmit="handleIncomeSubmit(event)" class="stack-md">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label">Date</label>
+                  <input type="date" id="inc-date" class="form-control" required value="${defaultDate}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Member / Earner</label>
+                  <input type="text" id="inc-member" class="form-control" placeholder="e.g., Alex, Joint" value="${editItem ? escapeHtml(editItem.member || '') : ''}" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Income Source / Title</label>
+                <input type="text" id="inc-title" class="form-control" required placeholder="e.g., Monthly Salary, Consulting" value="${editItem ? escapeHtml(editItem.title) : ''}" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label">Category</label>
+                  <select id="inc-category" class="form-control">
+                    ${INCOME_CATEGORIES.map(c => `<option value="${c}" ${editItem && editItem.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Amount ($)</label>
+                  <input type="number" id="inc-amount" step="0.01" min="0.01" required placeholder="0.00" class="form-control font-bold" value="${editItem ? editItem.amount : ''}" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Notes (Optional)</label>
+                <input type="text" id="inc-notes" class="form-control" placeholder="e.g., Direct deposit, after-tax" value="${editItem ? escapeHtml(editItem.notes || '') : ''}" />
+              </div>
+              <button type="submit" class="btn btn-emerald btn-full">
+                ${ICONS.plus} ${editItem ? 'Update Income Entry' : 'Save Income Entry'}
+              </button>
+            </form>
+          </div>
+
+          <!-- Income Ledger -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Income Ledger — ${formatMonthLabel(state.selectedMonth)}</h3>
+                <p class="card-subtitle">Showing ${filtered.length} of ${allMonthIncomes.length} registered entries</p>
+              </div>
+              <span class="badge badge-emerald" style="font-size:0.92rem; padding:7px 14px;">
+                Total: ${formatCurrency(filteredTotal)}
+              </span>
+            </div>
+
+            <div class="filter-bar">
+              <div class="search-wrap">
+                ${ICONS.search}
+                <input type="text" id="inc-search-input" class="form-control" placeholder="Search source, member, or notes..." value="${escapeHtml(state.incomeSearchQuery)}" oninput="updateIncomeSearch(this.value)" />
+              </div>
+              <select class="form-control" style="width:auto;" onchange="updateIncomeCategoryFilter(this.value)">
+                <option value="ALL" ${state.incomeFilterCategory === 'ALL' ? 'selected' : ''}>All Categories</option>
+                ${INCOME_CATEGORIES.map(c => `<option value="${c}" ${state.incomeFilterCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+
+            ${filtered.length > 0 ? `
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Source / Title</th>
+                      <th>Category</th>
+                      <th>Member</th>
+                      <th class="text-right">Amount</th>
+                      <th class="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filtered.map(item => `
+                      <tr>
+                        <td class="nowrap text-muted">${item.date}</td>
+                        <td>
+                          <div class="font-bold">${escapeHtml(item.title)}</div>
+                          ${item.notes ? `<div class="text-muted" style="font-size:0.75rem;">${escapeHtml(item.notes)}</div>` : ''}
+                        </td>
+                        <td><span class="badge badge-emerald">${escapeHtml(item.category)}</span></td>
+                        <td>${escapeHtml(item.member || 'Household')}</td>
+                        <td class="text-right nowrap font-extrabold text-emerald">+${formatCurrency(item.amount)}</td>
+                        <td class="text-right nowrap">
+                          <button class="btn-icon" onclick="startEditIncome('${item.id}')" title="Edit">${ICONS.edit}</button>
+                          <button class="btn-icon danger" onclick="deleteIncome('${item.id}')" title="Delete">${ICONS.trash}</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="empty-state">
+                <h4>No matching income records</h4>
+                <p>Use the form on the left to register household income or clear your active filter.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function handleIncomeSubmit(e) {
+      e.preventDefault();
+      const date = document.getElementById('inc-date').value;
+      const member = document.getElementById('inc-member').value.trim() || 'Household';
+      const title = document.getElementById('inc-title').value.trim();
+      const category = document.getElementById('inc-category').value;
+      const amount = parseFloat(document.getElementById('inc-amount').value);
+      const notes = document.getElementById('inc-notes').value.trim();
+
+      if (!date || !title || isNaN(amount) || amount <= 0) {
+        showToast('Please enter a valid date, source title, and positive amount.', 'warning');
+        return;
+      }
+
+      if (state.editingIncomeId) {
+        const idx = state.incomes.findIndex(i => i.id === state.editingIncomeId);
+        if (idx !== -1) {
+          state.incomes[idx] = { ...state.incomes[idx], date, member, title, category, amount, notes };
+        }
+        state.editingIncomeId = null;
+        showToast('Income entry updated!', 'success');
+      } else {
+        state.incomes.push({ id: generateId('inc'), date, member, title, category, amount, notes });
+        showToast('Income registered!', 'success');
+      }
+
+      const ym = date.slice(0, 7);
+      if (ym !== state.selectedMonth) {
+        state.selectedMonth = ym;
+        syncMonthPickers();
+      }
+      saveState();
+      renderApp();
+    }
+
+    function startEditIncome(id) {
+      state.editingIncomeId = id;
+      renderApp();
+    }
+
+    function cancelEditIncome() {
+      state.editingIncomeId = null;
+      renderApp();
+    }
+
+    function deleteIncome(id) {
+      showConfirmModal('Delete Income Entry?', 'Are you sure you want to remove this income record?', () => {
+        state.incomes = state.incomes.filter(i => i.id !== id);
+        if (state.editingIncomeId === id) state.editingIncomeId = null;
+        saveState();
+        renderApp();
+        showToast('Income entry deleted.', 'info');
+      });
+    }
+
+    function updateIncomeCategoryFilter(val) {
+      state.incomeFilterCategory = val;
+      renderApp();
+    }
+
+    function updateIncomeSearch(val) {
+      state.incomeSearchQuery = val;
+      document.getElementById('view-container').innerHTML = renderIncomeView();
+      const inp = document.getElementById('inc-search-input');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    /* ==========================================================================
+       11. VIEW 3: EXPENSE CLASSIFICATION
+       ========================================================================== */
+    function renderExpenseView() {
+      const allMonthExpenses = getMonthExpenses(state.selectedMonth);
+      const filtered = allMonthExpenses.filter(e => {
+        const matchCat = state.expenseFilterCategory === 'ALL' || e.category === state.expenseFilterCategory;
+        const q = state.expenseSearchQuery.toLowerCase();
+        const matchQ = !q || e.description.toLowerCase().includes(q) || e.category.toLowerCase().includes(q) || (e.method || '').toLowerCase().includes(q) || (e.notes || '').toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      const filteredTotal = filtered.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+      const editItem = state.editingExpenseId ? state.expenses.find(e => e.id === state.editingExpenseId) : null;
+      const defaultDate = editItem ? editItem.date : `${state.selectedMonth}-05`;
+
+      return `
+        <div class="split-layout">
+          <!-- Expense Classification Form -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">${editItem ? 'Edit Expense' : 'Classify New Expense'}</h3>
+              ${editItem ? `<button type="button" class="btn btn-secondary btn-sm" onclick="cancelEditExpense()">Cancel</button>` : ''}
+            </div>
+            <form onsubmit="handleExpenseSubmit(event)" class="stack-md">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label">Date</label>
+                  <input type="date" id="exp-date" class="form-control" required value="${defaultDate}" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Payment Method</label>
+                  <select id="exp-method" class="form-control">
+                    ${PAYMENT_METHODS.map(m => `<option value="${m}" ${editItem && editItem.method === m ? 'selected' : ''}>${m}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Expense Description</label>
+                <input type="text" id="exp-desc" class="form-control" required placeholder="e.g., Weekly Supermarket, Electric Bill" value="${editItem ? escapeHtml(editItem.description) : ''}" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label class="form-label">Expense Category</label>
+                  <select id="exp-category" class="form-control">
+                    ${EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${editItem && editItem.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Amount ($)</label>
+                  <input type="number" id="exp-amount" step="0.01" min="0.01" required placeholder="0.00" class="form-control font-bold" value="${editItem ? editItem.amount : ''}" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Notes (Optional)</label>
+                <input type="text" id="exp-notes" class="form-control" placeholder="e.g., Receipt #104, monthly bill" value="${editItem ? escapeHtml(editItem.notes || '') : ''}" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-full">
+                ${ICONS.plus} ${editItem ? 'Update Expense' : 'Record Expense'}
+              </button>
+            </form>
+          </div>
+
+          <!-- Expense Ledger -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Expense Ledger — ${formatMonthLabel(state.selectedMonth)}</h3>
+                <p class="card-subtitle">Showing ${filtered.length} of ${allMonthExpenses.length} classified expenses</p>
+              </div>
+              <span class="badge badge-rose" style="font-size:0.92rem; padding:7px 14px;">
+                Total: ${formatCurrency(filteredTotal)}
+              </span>
+            </div>
+
+            <div class="filter-bar">
+              <div class="search-wrap">
+                ${ICONS.search}
+                <input type="text" id="exp-search-input" class="form-control" placeholder="Search description, payment method, or notes..." value="${escapeHtml(state.expenseSearchQuery)}" oninput="updateExpenseSearch(this.value)" />
+              </div>
+              <select class="form-control" style="width:auto;" onchange="updateExpenseCategoryFilter(this.value)">
+                <option value="ALL" ${state.expenseFilterCategory === 'ALL' ? 'selected' : ''}>All Categories</option>
+                ${EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${state.expenseFilterCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+
+            ${filtered.length > 0 ? `
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Description</th>
+                      <th>Category</th>
+                      <th>Payment</th>
+                      <th class="text-right">Amount</th>
+                      <th class="text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filtered.map(item => `
+                      <tr>
+                        <td class="nowrap text-muted">${item.date}</td>
+                        <td>
+                          <div class="font-bold">${escapeHtml(item.description)}</div>
+                          ${item.notes ? `<div class="text-muted" style="font-size:0.75rem;">${escapeHtml(item.notes)}</div>` : ''}
+                        </td>
+                        <td class="nowrap">
+                          <span class="badge badge-slate">
+                            <span class="dot" style="background:${CATEGORY_COLORS[item.category] || '#64748b'};"></span>
+                            ${escapeHtml(item.category)}
+                          </span>
+                        </td>
+                        <td class="nowrap text-muted">${escapeHtml(item.method || 'Debit Card')}</td>
+                        <td class="text-right nowrap font-extrabold">-${formatCurrency(item.amount)}</td>
+                        <td class="text-right nowrap">
+                          <button class="btn-icon" onclick="startEditExpense('${item.id}')" title="Edit">${ICONS.edit}</button>
+                          <button class="btn-icon danger" onclick="deleteExpense('${item.id}')" title="Delete">${ICONS.trash}</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="empty-state">
+                <h4>No matching expenses found</h4>
+                <p>Log a new household expense on the left or clear your active filter.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function handleExpenseSubmit(e) {
+      e.preventDefault();
+      const date = document.getElementById('exp-date').value;
+      const method = document.getElementById('exp-method').value;
+      const description = document.getElementById('exp-desc').value.trim();
+      const category = document.getElementById('exp-category').value;
+      const amount = parseFloat(document.getElementById('exp-amount').value);
+      const notes = document.getElementById('exp-notes').value.trim();
+
+      if (!date || !description || isNaN(amount) || amount <= 0) {
+        showToast('Please enter a valid date, description, and positive amount.', 'warning');
+        return;
+      }
+
+      if (state.editingExpenseId) {
+        const idx = state.expenses.findIndex(ex => ex.id === state.editingExpenseId);
+        if (idx !== -1) {
+          state.expenses[idx] = { ...state.expenses[idx], date, method, description, category, amount, notes };
+        }
+        state.editingExpenseId = null;
+        showToast('Expense updated!', 'success');
+      } else {
+        state.expenses.push({ id: generateId('exp'), date, method, description, category, amount, notes });
+        showToast('Expense classified and saved!', 'success');
+      }
+
+      const ym = date.slice(0, 7);
+      if (ym !== state.selectedMonth) {
+        state.selectedMonth = ym;
+        syncMonthPickers();
+      }
+      saveState();
+      renderApp();
+    }
+
+    function startEditExpense(id) {
+      state.editingExpenseId = id;
+      renderApp();
+    }
+
+    function cancelEditExpense() {
+      state.editingExpenseId = null;
+      renderApp();
+    }
+
+    function deleteExpense(id) {
+      showConfirmModal('Delete Expense Entry?', 'Are you sure you want to remove this expense record?', () => {
+        state.expenses = state.expenses.filter(e => e.id !== id);
+        if (state.editingExpenseId === id) state.editingExpenseId = null;
+        saveState();
+        renderApp();
+        showToast('Expense deleted.', 'info');
+      });
+    }
+
+    function updateExpenseCategoryFilter(val) {
+      state.expenseFilterCategory = val;
+      renderApp();
+    }
+
+    function updateExpenseSearch(val) {
+      state.expenseSearchQuery = val;
+      document.getElementById('view-container').innerHTML = renderExpenseView();
+      const inp = document.getElementById('exp-search-input');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    /* ==========================================================================
+       12. VIEW 4: MONTHLY BUDGET PREPARATION
+       ========================================================================== */
+    function renderBudgetsView() {
+      const summary = getMonthlySummary(state.selectedMonth);
+      const remaining = summary.totalBudget - summary.totalExpenses;
+      const pctUsed = summary.totalBudget > 0 ? (summary.totalExpenses / summary.totalBudget) * 100 : 0;
+
+      return `
+        <div class="stack-lg">
+          <!-- Budget Summary Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Monthly Budget Allocation — ${formatMonthLabel(state.selectedMonth)}</h3>
+                <p class="card-subtitle">Set spending caps per category. Progress updates live against logged expenses.</p>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button onclick="copyPreviousMonthBudget()" class="btn btn-secondary btn-sm">Copy Previous Month's Budget</button>
+                <button onclick="saveCurrentAsDefaultBudgets()" class="btn btn-soft-brand btn-sm">Save as Default Template</button>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div style="background: var(--bg-subtle); border:1px solid var(--border-color); border-radius: var(--radius-md); padding:16px;">
+                <div class="kpi-label">Total Monthly Budget</div>
+                <div class="kpi-value mt-2" style="font-size:1.5rem;">${formatCurrency(summary.totalBudget)}</div>
+                <div class="kpi-foot">${summary.totalIncome > 0 ? `${((summary.totalBudget / summary.totalIncome) * 100).toFixed(0)}% of monthly income` : 'Add income to compare'}</div>
+              </div>
+              <div style="background: var(--bg-subtle); border:1px solid var(--border-color); border-radius: var(--radius-md); padding:16px;">
+                <div class="kpi-label">Actual Spent</div>
+                <div class="kpi-value mt-2" style="font-size:1.5rem;">${formatCurrency(summary.totalExpenses)}</div>
+                <div class="kpi-foot">${pctUsed.toFixed(1)}% of total budget used</div>
+              </div>
+              <div style="background: ${remaining >= 0 ? 'var(--emerald-50)' : 'var(--rose-50)'}; border:1px solid ${remaining >= 0 ? 'var(--emerald-100)' : 'var(--rose-100)'}; border-radius: var(--radius-md); padding:16px;">
+                <div class="kpi-label" style="color:${remaining >= 0 ? 'var(--emerald-700)' : 'var(--rose-700)'};">
+                  ${remaining >= 0 ? 'Remaining Balance' : 'Over Budget By'}
+                </div>
+                <div class="kpi-value mt-2 ${remaining >= 0 ? 'text-emerald' : 'text-rose'}" style="font-size:1.5rem;">
+                  ${formatCurrency(Math.abs(remaining))}
+                </div>
+                <div class="kpi-foot" style="color:${remaining >= 0 ? 'var(--emerald-700)' : 'var(--rose-700)'};">
+                  ${remaining >= 0 ? 'Within household budget caps' : 'Exceeded planned monthly ceiling'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category Budget Cards -->
+          <div class="grid-3">
+            ${EXPENSE_CATEGORIES.map(cat => {
+              const limit = Number(summary.budgets[cat] || 0);
+              const spent = Number(summary.expenseByCategory[cat] || 0);
+              const catRem = limit - spent;
+              const pct = limit > 0 ? (spent / limit) * 100 : (spent > 0 ? 100 : 0);
+
+              let statusText = 'Healthy (<75%)';
+              let badgeClass = 'badge-emerald';
+              let barColor = 'var(--emerald-600)';
+              if (pct >= 100) {
+                statusText = 'Over Limit (>=100%)';
+                badgeClass = 'badge-rose';
+                barColor = 'var(--rose-600)';
+              } else if (pct >= 75) {
+                statusText = 'Watch (75-99%)';
+                badgeClass = 'badge-amber';
+                barColor = 'var(--amber-600)';
+              }
+
+              return `
+                <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+                  <div>
+                    <div class="flex-between mb-4">
+                      <div class="flex-center">
+                        <span class="dot" style="width:10px; height:10px; background:${CATEGORY_COLORS[cat]};"></span>
+                        <h4 class="card-title" style="font-size:0.98rem;">${escapeHtml(cat)}</h4>
+                      </div>
+                      <span class="badge ${badgeClass}">${statusText}</span>
+                    </div>
+
+                    <div class="form-group mb-4">
+                      <label class="form-label">Monthly Budget Cap ($)</label>
+                      <input type="number" min="0" step="10" value="${limit}" onchange="updateCategoryBudget('${cat}', this.value)" class="form-control font-bold" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="flex-between mb-2" style="font-size:0.8rem;">
+                      <span class="text-muted">Spent: <strong style="color:var(--text-primary);">${formatCurrency(spent)}</strong></span>
+                      <span class="font-bold ${catRem >= 0 ? 'text-emerald' : 'text-rose'}">
+                        ${catRem >= 0 ? `${formatCurrency(catRem)} left` : `${formatCurrency(Math.abs(catRem))} over`}
+                      </span>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill" style="width:${Math.min(100, pct)}%; background:${barColor};"></div>
+                    </div>
+                    <div class="text-right mt-2" style="font-size:0.72rem; color:var(--text-muted); font-weight:600;">
+                      ${pct.toFixed(0)}% utilized
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateCategoryBudget(category, val) {
+      const amount = Math.max(0, parseFloat(val) || 0);
+      const b = getMonthBudgets(state.selectedMonth);
+      b[category] = amount;
+      saveState();
+      renderApp();
+      showToast(`${category} budget updated to ${formatCurrency(amount)}`, 'success');
+    }
+
+    function copyPreviousMonthBudget() {
+      const prev = shiftYearMonth(state.selectedMonth, -1);
+      if (!state.budgets[prev]) {
+        showToast(`No custom budget found for ${formatMonthLabel(prev)}.`, 'info');
+        return;
+      }
+      state.budgets[state.selectedMonth] = { ...state.budgets[prev] };
+      saveState();
+      renderApp();
+      showToast(`Copied budget limits from ${formatMonthLabel(prev)}.`, 'success');
+    }
+
+    function saveCurrentAsDefaultBudgets() {
+      state.defaultBudgets = { ...getMonthBudgets(state.selectedMonth) };
+      saveState();
+      showToast('Saved current budget caps as default template!', 'success');
+    }
+
+    /* ==========================================================================
+       13. VIEW 5: SAVINGS TRACKING
+       ========================================================================== */
+    function renderSavingsView() {
+      const summary = getMonthlySummary(state.selectedMonth);
+      const totalSavedAll = state.savingsGoals.reduce((s, g) => s + Number(g.currentSaved || 0), 0);
+      const totalTargetAll = state.savingsGoals.reduce((s, g) => s + Number(g.targetAmount || 0), 0);
+
+      return `
+        <div class="stack-lg">
+          <!-- Savings KPIs -->
+          <div class="grid-3">
+            <div class="card">
+              <div class="kpi-label">Monthly Net Cash Surplus</div>
+              <div class="kpi-value mt-2 ${summary.netSavings >= 0 ? 'text-emerald' : 'text-rose'}">${formatCurrency(summary.netSavings)}</div>
+              <div class="kpi-foot">Savings Rate: <strong>${summary.savingsRate.toFixed(1)}%</strong></div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Goal Deposits (${formatShortMonth(state.selectedMonth)})</div>
+              <div class="kpi-value mt-2 text-brand">${formatCurrency(summary.allocatedSavings)}</div>
+              <div class="kpi-foot">${summary.contributions.length} logged deposits this month</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Total Household Reserve</div>
+              <div class="kpi-value mt-2">${formatCurrency(totalSavedAll)}</div>
+              <div class="kpi-foot">${totalTargetAll > 0 ? Math.round((totalSavedAll / totalTargetAll) * 100) : 0}% of ${formatCurrency(totalTargetAll)} combined target</div>
+            </div>
+          </div>
+
+          <div class="split-layout">
+            <!-- Create Savings Goal Form -->
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Create Savings Goal</h3>
+              </div>
+              <form onsubmit="handleCreateGoalSubmit(event)" class="stack-md">
+                <div class="form-group">
+                  <label class="form-label">Goal Name</label>
+                  <input type="text" id="goal-name" class="form-control" required placeholder="e.g., Emergency Fund, Home Down Payment" />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label class="form-label">Target Amount ($)</label>
+                    <input type="number" id="goal-target" step="1" min="1" class="form-control" required placeholder="10000" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Current Saved ($)</label>
+                    <input type="number" id="goal-current" step="1" min="0" class="form-control" value="0" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Target Date</label>
+                  <input type="date" id="goal-deadline" class="form-control" required value="${Number(state.selectedMonth.split('-')[0]) + 1}-12-31" />
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">${ICONS.plus} Add Savings Goal</button>
+              </form>
+            </div>
+
+            <!-- Savings Goals & Monthly Deposit Log -->
+            <div class="stack-lg">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Household Savings Goals</h3>
+                    <p class="card-subtitle">Click "+ Add Contribution" on any goal to record a deposit</p>
+                  </div>
+                </div>
+
+                ${state.savingsGoals.length > 0 ? `
+                  <div class="grid-2">
+                    ${state.savingsGoals.map(g => {
+                      const saved = Number(g.currentSaved || 0);
+                      const target = Math.max(1, Number(g.targetAmount || 1));
+                      const pct = Math.min(100, (saved / target) * 100);
+                      const rem = Math.max(0, target - saved);
+                      return `
+                        <div style="border:1px solid var(--border-color); border-radius: var(--radius-md); padding:16px; background: var(--bg-subtle); display:flex; flex-direction:column; justify-content:space-between;">
+                          <div>
+                            <div class="flex-between mb-2">
+                              <div>
+                                <h4 class="font-bold" style="font-size:0.96rem;">${escapeHtml(g.name)}</h4>
+                                <div class="text-muted" style="font-size:0.74rem;">Target Date: ${g.deadline || 'Flexible'}</div>
+                              </div>
+                              <button class="btn-icon danger" onclick="deleteSavingsGoal('${g.id}')" title="Delete Goal">${ICONS.trash}</button>
+                            </div>
+                            <div class="flex-between mt-4 mb-2">
+                              <span class="font-extrabold" style="font-size:1.25rem;">${formatCurrency(saved)}</span>
+                              <span class="text-muted" style="font-size:0.78rem; font-weight:600;">of ${formatCurrency(target)}</span>
+                            </div>
+                            <div class="progress-track">
+                              <div class="progress-fill" style="width:${pct}%; background:${g.color || 'var(--brand-600)'};"></div>
+                            </div>
+                          </div>
+
+                          <div class="flex-between mt-4" style="padding-top:10px; border-top:1px solid var(--border-color);">
+                            <span style="font-size:0.76rem; font-weight:700; color:var(--brand-600);">${pct.toFixed(1)}% (${rem > 0 ? formatCurrency(rem) + ' left' : 'Reached!'})</span>
+                            <button onclick="openContributionModal('${g.id}')" class="btn btn-emerald btn-sm">+ Add Contribution</button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : `
+                  <div class="empty-state">
+                    <h4>No savings goals yet</h4>
+                    <p>Create your first household savings goal using the form on the left.</p>
+                  </div>
+                `}
+              </div>
+
+              <!-- Monthly Deposits Table -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Contribution Log — ${formatMonthLabel(state.selectedMonth)}</h3>
+                </div>
+                ${summary.contributions.length > 0 ? `
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Savings Goal</th>
+                          <th>Note</th>
+                          <th class="text-right">Amount</th>
+                          <th class="text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${summary.contributions.map(c => {
+                          const g = state.savingsGoals.find(goal => goal.id === c.goalId);
+                          return `
+                            <tr>
+                              <td class="nowrap text-muted">${c.date}</td>
+                              <td class="font-bold">${g ? escapeHtml(g.name) : 'Savings Goal'}</td>
+                              <td class="text-muted">${escapeHtml(c.note || '—')}</td>
+                              <td class="text-right nowrap font-extrabold text-emerald">+${formatCurrency(c.amount)}</td>
+                              <td class="text-right">
+                                <button class="btn-icon danger" onclick="deleteSavingsContribution('${c.id}')" title="Remove">${ICONS.trash}</button>
+                              </td>
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                ` : `
+                  <div class="empty-state" style="padding:20px;">
+                    <p>No savings contributions recorded in ${formatMonthLabel(state.selectedMonth)}.</p>
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handleCreateGoalSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('goal-name').value.trim();
+      const targetAmount = parseFloat(document.getElementById('goal-target').value);
+      const currentSaved = parseFloat(document.getElementById('goal-current').value) || 0;
+      const deadline = document.getElementById('goal-deadline').value;
+      const palette = ['#4f46e5', '#059669', '#0284c7', '#7c3aed', '#d97706'];
+      const color = palette[state.savingsGoals.length % palette.length];
+
+      if (!name || isNaN(targetAmount) || targetAmount <= 0) {
+        showToast('Please enter a valid goal name and target amount.', 'warning');
+        return;
+      }
+
+      state.savingsGoals.push({ id: generateId('goal'), name, targetAmount, currentSaved, deadline, color });
+      saveState();
+      renderApp();
+      showToast(`Savings goal "${name}" created!`, 'success');
+    }
+
+    function openContributionModal(goalId) {
+      const goal = state.savingsGoals.find(g => g.id === goalId);
+      if (!goal) return;
+      document.getElementById('modal-goal-id').value = goal.id;
+      document.getElementById('modal-goal-name').value = goal.name;
+      document.getElementById('modal-contrib-date').value = `${state.selectedMonth}-15`;
+      document.getElementById('modal-contrib-amount').value = '';
+      document.getElementById('modal-contrib-note').value = '';
+      document.getElementById('contribution-modal').classList.add('open');
+    }
+
+    function closeContributionModal() {
+      document.getElementById('contribution-modal').classList.remove('open');
+    }
+
+    function handleModalContributionSubmit(e) {
+      e.preventDefault();
+      const goalId = document.getElementById('modal-goal-id').value;
+      const date = document.getElementById('modal-contrib-date').value;
+      const amount = parseFloat(document.getElementById('modal-contrib-amount').value);
+      const note = document.getElementById('modal-contrib-note').value.trim();
+
+      if (!goalId || !date || isNaN(amount) || amount <= 0) {
+        showToast('Please enter a valid date and positive deposit amount.', 'warning');
+        return;
+      }
+
+      const goal = state.savingsGoals.find(g => g.id === goalId);
+      if (goal) {
+        goal.currentSaved = Number(goal.currentSaved || 0) + amount;
+      }
+
+      state.savingsContributions.push({ id: generateId('sav'), goalId, date, amount, note });
+      closeContributionModal();
+      saveState();
+      renderApp();
+      showToast(`Added ${formatCurrency(amount)} to ${goal ? goal.name : 'goal'}!`, 'success');
+    }
+
+    function deleteSavingsGoal(id) {
+      showConfirmModal('Delete Savings Goal?', 'This will remove the savings goal and its deposit history.', () => {
+        state.savingsGoals = state.savingsGoals.filter(g => g.id !== id);
+        state.savingsContributions = state.savingsContributions.filter(c => c.goalId !== id);
+        saveState();
+        renderApp();
+        showToast('Savings goal deleted.', 'info');
+      });
+    }
+
+    function deleteSavingsContribution(id) {
+      const contrib = state.savingsContributions.find(c => c.id === id);
+      if (contrib) {
+        const goal = state.savingsGoals.find(g => g.id === contrib.goalId);
+        if (goal) {
+          goal.currentSaved = Math.max(0, Number(goal.currentSaved || 0) - Number(contrib.amount || 0));
+        }
+      }
+      state.savingsContributions = state.savingsContributions.filter(c => c.id !== id);
+      saveState();
+      renderApp();
+      showToast('Contribution removed.', 'info');
+    }
+
+    /* ==========================================================================
+       14. VIEW 6: FINANCIAL CHARTS & ANALYTICS
+       ========================================================================== */
+    function renderChartsView() {
+      const summary = getMonthlySummary(state.selectedMonth);
+      const activeCats = EXPENSE_CATEGORIES.filter(c => summary.expenseByCategory[c] > 0);
+
+      return `
+        <div class="stack-lg">
+          <div class="grid-2">
+            <!-- Doughnut Chart -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Expense Breakdown by Category</h3>
+                  <p class="card-subtitle">${formatMonthLabel(state.selectedMonth)} &bull; Hover slices for exact values</p>
+                </div>
+              </div>
+              ${summary.totalExpenses > 0 ? `
+                <div class="chart-box">
+                  <canvas id="analytics-doughnut-canvas"></canvas>
+                </div>
+                <div class="chart-legend">
+                  ${activeCats.map(c => `<span class="legend-item"><span class="dot" style="background:${CATEGORY_COLORS[c]};"></span> ${escapeHtml(c)}</span>`).join('')}
+                </div>
+              ` : `
+                <div class="empty-state"><h4>No expenses logged</h4><p>Add expenses in ${formatMonthLabel(state.selectedMonth)} to render the chart.</p></div>
+              `}
+            </div>
+
+            <!-- Grouped Bar Chart: Budget vs Actual -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Budget vs. Actual Spending</h3>
+                  <p class="card-subtitle">Category spending against planned monthly caps</p>
+                </div>
+              </div>
+              <div class="chart-box">
+                <canvas id="analytics-budget-canvas"></canvas>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="dot" style="background:#cbd5e1;"></span> Planned Budget</span>
+                <span class="legend-item"><span class="dot" style="background:#4f46e5;"></span> Within Budget</span>
+                <span class="legend-item"><span class="dot" style="background:#e11d48;"></span> Over Budget</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6-Month Cash-Flow Trend Chart -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">6-Month Income vs. Expenses vs. Net Savings</h3>
+                <p class="card-subtitle">Multi-month household inflow, outflow, and net surplus comparison</p>
+              </div>
+            </div>
+            <div class="chart-box-lg">
+              <canvas id="analytics-trend-canvas"></canvas>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="dot" style="background:#10b981;"></span> Income</span>
+              <span class="legend-item"><span class="dot" style="background:#f43f5e;"></span> Expenses</span>
+              <span class="legend-item"><span class="dot" style="background:#4f46e5;"></span> Net Savings</span>
+            </div>
+          </div>
+
+          <!-- Category Spending Breakdown Table -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Category Spending Breakdown — ${formatMonthLabel(state.selectedMonth)}</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th class="text-right">Budget Cap</th>
+                    <th class="text-right">Actual Spent</th>
+                    <th class="text-right">Share of Spend</th>
+                    <th class="text-right">Variance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${EXPENSE_CATEGORIES.map(c => {
+                    const b = Number(summary.budgets[c] || 0);
+                    const a = Number(summary.expenseByCategory[c] || 0);
+                    const share = summary.totalExpenses > 0 ? (a / summary.totalExpenses) * 100 : 0;
+                    const diff = b - a;
+                    return `
+                      <tr>
+                        <td><span class="flex-center"><span class="dot" style="background:${CATEGORY_COLORS[c]};"></span> <strong>${c}</strong></span></td>
+                        <td class="text-right">${formatCurrency(b)}</td>
+                        <td class="text-right font-bold">${formatCurrency(a)}</td>
+                        <td class="text-right text-muted">${share.toFixed(1)}%</td>
+                        <td class="text-right font-bold ${diff >= 0 ? 'text-emerald' : 'text-rose'}">
+                          ${diff >= 0 ? '+' : '-'}${formatCurrency(Math.abs(diff))}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function initAnalyticsCharts() {
+      const summary = getMonthlySummary(state.selectedMonth);
+
+      const items = EXPENSE_CATEGORIES
+        .filter(c => summary.expenseByCategory[c] > 0)
+        .map(c => ({ label: c, value: summary.expenseByCategory[c], color: CATEGORY_COLORS[c] }));
+      if (items.length > 0) {
+        drawDoughnutChart('analytics-doughnut-canvas', items);
+      }
+
+      const budgetRows = EXPENSE_CATEGORIES.map(c => ({
+        category: c,
+        budget: Number(summary.budgets[c] || 0),
+        actual: Number(summary.expenseByCategory[c] || 0)
+      }));
+      drawBudgetComparisonChart('analytics-budget-canvas', budgetRows);
+
+      drawCashFlowTrendChart('analytics-trend-canvas', getTrendData());
+    }
+
+    /* ==========================================================================
+       15. VIEW 7: MONTHLY FINANCIAL REPORTS & OFFLINE EXPORTS
+       ========================================================================== */
+    function renderReportsView() {
+      const summary = getMonthlySummary(state.selectedMonth);
+      const prevSummary = getMonthlySummary(shiftYearMonth(state.selectedMonth, -1));
+
+      // Automated Rule-Based Financial Health Insights
+      const insights = [];
+      if (summary.totalIncome === 0 && summary.totalExpenses === 0) {
+        insights.push('No financial transactions were logged for this month. Record income or expenses to generate cash-flow diagnostics.');
+      } else {
+        if (summary.savingsRate >= 20) {
+          insights.push(`Strong savings discipline: Your household saved ${summary.savingsRate.toFixed(1)}% of total income (${formatCurrency(summary.netSavings)}), surpassing the 20% target benchmark.`);
+        } else if (summary.savingsRate > 0) {
+          insights.push(`Positive cash surplus: Your household saved ${formatCurrency(summary.netSavings)} (${summary.savingsRate.toFixed(1)}% savings rate). Reducing top discretionary categories can lift this toward 20%.`);
+        } else {
+          insights.push(`Monthly deficit alert: Expenses exceeded income by ${formatCurrency(Math.abs(summary.netSavings))}. Review over-budget categories below to restore positive cash flow.`);
+        }
+
+        const topExpense = EXPENSE_CATEGORIES
+          .map(c => ({ cat: c, amount: summary.expenseByCategory[c] || 0 }))
+          .filter(x => x.amount > 0)
+          .sort((a, b) => b.amount - a.amount)[0];
+
+        if (topExpense && summary.totalExpenses > 0) {
+          const share = ((topExpense.amount / summary.totalExpenses) * 100).toFixed(1);
+          insights.push(`Largest expenditure category: ${topExpense.cat} accounted for ${share}% of all spending (${formatCurrency(topExpense.amount)}).`);
+        }
+
+        const overBudgetCats = EXPENSE_CATEGORIES.filter(c => (summary.expenseByCategory[c] || 0) > (summary.budgets[c] || 0));
+        if (overBudgetCats.length > 0) {
+          insights.push(`Budget variance notice: ${overBudgetCats.length} ${overBudgetCats.length === 1 ? 'category exceeded its' : 'categories exceeded their'} cap (${overBudgetCats.join(', ')}).`);
+        } else if (summary.totalExpenses > 0) {
+          insights.push('100% budget adherence: Every household expense category remained within its planned monthly cap.');
+        }
+
+        if (prevSummary.totalExpenses > 0 && summary.totalExpenses > 0) {
+          const diff = summary.totalExpenses - prevSummary.totalExpenses;
+          const pct = ((diff / prevSummary.totalExpenses) * 100).toFixed(1);
+          insights.push(`Month-over-month spending ${diff <= 0 ? 'decreased' : 'increased'} by ${formatCurrency(Math.abs(diff))} (${Math.abs(pct)}%) compared to ${formatMonthLabel(prevSummary.ym)}.`);
+        }
+      }
+
+      return `
+        <div class="stack-lg">
+          <!-- Report Action Toolbar -->
+          <div class="card no-print">
+            <div class="flex-between" style="flex-wrap:wrap; gap:12px;">
+              <div>
+                <h3 class="card-title">Offline Export & Statement Actions</h3>
+                <p class="card-subtitle">Export monthly CSV, or backup/restore your entire database offline.</p>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button onclick="exportJSONBackup()" class="btn btn-secondary btn-sm">${ICONS.download} Export JSON Backup</button>
+                <button onclick="triggerJSONImport()" class="btn btn-secondary btn-sm">${ICONS.upload} Import JSON Backup</button>
+                <button onclick="exportMonthlyCSV()" class="btn btn-soft-brand btn-sm">${ICONS.download} Export Monthly CSV</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Printable Executive Monthly Financial Statement -->
+          <div class="card stack-lg">
+            <div class="flex-between" style="padding-bottom:18px; border-bottom:1px solid var(--border-color); flex-wrap:wrap; gap:12px;">
+              <div>
+                <div style="font-size:0.78rem; font-weight:700; color:var(--brand-600); text-transform:uppercase; letter-spacing:0.05em;">
+                  SMART LEDGER Household Financial Statement
+                </div>
+                <h2 class="page-title mt-2">Monthly Report — ${formatMonthLabel(state.selectedMonth)}</h2>
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-muted);">
+                <div><strong>Period:</strong> ${state.selectedMonth}</div>
+                <div><strong>Generated:</strong> ${`${formatMonthLabel(getCurrentYearMonth())}, ${new Date().getDate()}`}</div>
+              </div>
+            </div>
+
+            <!-- 4 Executive KPIs -->
+            <div class="kpi-grid">
+              <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px;">
+                <div class="kpi-label">Income Received</div>
+                <div class="kpi-value text-emerald mt-2" style="font-size:1.4rem;">${formatCurrency(summary.totalIncome)}</div>
+              </div>
+              <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px;">
+                <div class="kpi-label">Expenses Paid</div>
+                <div class="kpi-value text-rose mt-2" style="font-size:1.4rem;">${formatCurrency(summary.totalExpenses)}</div>
+              </div>
+              <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px;">
+                <div class="kpi-label">Net Savings</div>
+                <div class="kpi-value ${summary.netSavings >= 0 ? 'text-brand' : 'text-rose'} mt-2" style="font-size:1.4rem;">${formatCurrency(summary.netSavings)}</div>
+              </div>
+              <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px;">
+                <div class="kpi-label">Savings Rate</div>
+                <div class="kpi-value mt-2" style="font-size:1.4rem;">${summary.savingsRate.toFixed(1)}%</div>
+              </div>
+            </div>
+
+            <!-- Automated Insights -->
+            <div class="insight-box">
+              <h4>Automated Financial Health Insights</h4>
+              <ul class="insight-list">
+                ${insights.map(txt => `<li>${escapeHtml(txt)}</li>`).join('')}
+              </ul>
+            </div>
+
+            <!-- Income Summary & Budget Adherence Variance -->
+            <div class="grid-2">
+              <div class="stack-md">
+                <div>
+                  <h4 class="card-title mb-2">1. Income Summary by Source</h4>
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Category</th>
+                          <th class="text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${INCOME_CATEGORIES.filter(c => summary.incomeByCategory[c] > 0).map(c => `
+                          <tr>
+                            <td>${c}</td>
+                            <td class="text-right font-bold text-emerald">${formatCurrency(summary.incomeByCategory[c])}</td>
+                          </tr>
+                        `).join('') || `<tr><td colspan="2" class="text-muted">No income recorded</td></tr>`}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td>Total Income</td>
+                          <td class="text-right text-emerald">${formatCurrency(summary.totalIncome)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                <div>
+                  <h4 class="card-title mb-2">2. Savings Goals Status</h4>
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Goal</th>
+                          <th class="text-right">Saved / Target</th>
+                          <th class="text-right">Progress</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${state.savingsGoals.map(g => {
+                          const pct = g.targetAmount > 0 ? (g.currentSaved / g.targetAmount) * 100 : 0;
+                          return `
+                            <tr>
+                              <td class="font-bold">${escapeHtml(g.name)}</td>
+                              <td class="text-right nowrap">${formatCurrency(g.currentSaved)} / ${formatCurrency(g.targetAmount)}</td>
+                              <td class="text-right font-bold text-brand">${pct.toFixed(0)}%</td>
+                            </tr>
+                          `;
+                        }).join('') || `<tr><td colspan="3" class="text-muted">No savings goals configured</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 class="card-title mb-2">3. Expense Breakdown & Budget Variance</h4>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Category</th>
+                        <th class="text-right">Budget</th>
+                        <th class="text-right">Actual</th>
+                        <th class="text-right">Variance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${EXPENSE_CATEGORIES.map(c => {
+                        const b = Number(summary.budgets[c] || 0);
+                        const a = Number(summary.expenseByCategory[c] || 0);
+                        const v = b - a;
+                        return `
+                          <tr>
+                            <td>${c}</td>
+                            <td class="text-right text-muted">${formatCurrency(b)}</td>
+                            <td class="text-right font-bold">${formatCurrency(a)}</td>
+                            <td class="text-right font-bold ${v >= 0 ? 'text-emerald' : 'text-rose'}">
+                              ${v >= 0 ? '+' : '-'}${formatCurrency(Math.abs(v))}
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>Total Expenses</td>
+                        <td class="text-right">${formatCurrency(summary.totalBudget)}</td>
+                        <td class="text-right text-rose">${formatCurrency(summary.totalExpenses)}</td>
+                        <td class="text-right ${(summary.totalBudget - summary.totalExpenses) >= 0 ? 'text-emerald' : 'text-rose'}">
+                          ${(summary.totalBudget - summary.totalExpenses) >= 0 ? '+' : '-'}${formatCurrency(Math.abs(summary.totalBudget - summary.totalExpenses))}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportMonthlyCSV() {
+      const summary = getMonthlySummary(state.selectedMonth);
+      const rows = [['Type', 'Date', 'Category', 'Title_or_Description', 'Member_or_Method', 'Amount']];
+
+      summary.incomes.forEach(i => {
+        rows.push(['Income', i.date, i.category, `"${i.title.replace(/"/g, '""')}"`, `"${(i.member || '').replace(/"/g, '""')}"`, Number(i.amount).toFixed(2)]);
+      });
+      summary.expenses.forEach(e => {
+        rows.push(['Expense', e.date, e.category, `"${e.description.replace(/"/g, '""')}"`, `"${(e.method || '').replace(/"/g, '""')}"`, (-Math.abs(Number(e.amount))).toFixed(2)]);
+      });
+      summary.contributions.forEach(c => {
+        const g = state.savingsGoals.find(goal => goal.id === c.goalId);
+        rows.push(['Savings Contribution', c.date, g ? `"${g.name.replace(/"/g, '""')}"` : 'Savings', `"${(c.note || '').replace(/"/g, '""')}"`, 'Transfer', Number(c.amount).toFixed(2)]);
+      });
+
+      const csv = rows.map(r => r.join(',')).join('\n');
+      downloadFile(`SMART_LEDGER_${account}_${state.selectedMonth}.csv`, '\ufeff' + csv, 'text/csv;charset=utf-8').then(() => showToast(`Exported CSV for ${formatMonthLabel(state.selectedMonth)}`, 'success')).catch(() => showToast('The file was not saved.', 'warning'));
+    }
+
+    /* ==========================================================================
+       16. MAIN RENDER PIPELINE & RESPONSIVE CANVAS RESIZE HANDLER
+       ========================================================================== */
+    function renderChartsForCurrentTab() {
+      if (state.activeTab === 'dashboard') {
+        initDashboardCharts();
+      } else if (state.activeTab === 'charts') {
+        initAnalyticsCharts();
+      }
+    }
+
+    function renderApp() {
+      canvasHitRegions = {};
+      renderNavigation();
+
+      const container = document.getElementById('view-container');
+      document.getElementById('own-pass-btn').style.display = session === ADMIN ? 'none' : '';
+      document.getElementById('who').textContent = session === ADMIN ? `${ADMIN} → ${account}` : account;
+      switch (state.activeTab) {
+        case 'admin':
+          container.innerHTML = renderAdminView();
+          break;
+        case 'dashboard':
+          container.innerHTML = renderDashboardView();
+          break;
+        case 'income':
+          container.innerHTML = renderIncomeView();
+          break;
+        case 'expenses':
+          container.innerHTML = renderExpenseView();
+          break;
+        case 'budgets':
+          container.innerHTML = renderBudgetsView();
+          break;
+        case 'savings':
+          container.innerHTML = renderSavingsView();
+          break;
+        case 'charts':
+          container.innerHTML = renderChartsView();
+          break;
+        case 'reports':
+          container.innerHTML = renderReportsView();
+          break;
+        default:
+          container.innerHTML = renderDashboardView();
+      }
+
+      requestAnimationFrame(renderChartsForCurrentTab);
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+
+      document.getElementById('desktop-month-picker').addEventListener('change', e => setSelectedMonth(e.target.value));
+      document.getElementById('mobile-month-picker').addEventListener('change', e => setSelectedMonth(e.target.value));
+      document.getElementById('prev-month-btn').addEventListener('click', () => setSelectedMonth(shiftYearMonth(state.selectedMonth, -1)));
+      document.getElementById('next-month-btn').addEventListener('click', () => setSelectedMonth(shiftYearMonth(state.selectedMonth, 1)));
+
+      const drawer = document.getElementById('mobile-drawer');
+      document.getElementById('open-drawer-btn').addEventListener('click', () => drawer.classList.add('open'));
+      document.getElementById('close-drawer-btn').addEventListener('click', () => drawer.classList.remove('open'));
+      drawer.addEventListener('click', () => drawer.classList.remove('open'));
+
+      document.getElementById('json-import-input').addEventListener('change', handleJSONFileSelected);
+
+      // Re-draw high-DPI canvases cleanly on window resize
+      let resizeTimer = null;
+      initAuth();
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(renderChartsForCurrentTab, 120);
+      });
+
+      renderApp();
+    });
+  </script>
+</body>
+</html>
